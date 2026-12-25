@@ -109,11 +109,11 @@ fun Player(items: List<Timed>, sound: Sound, stop: ((Int) -> Unit)? = null, skip
 }
 
 @Composable
-fun Frame(title: String, leave: () -> Unit, content: @Composable () -> Unit) {
+fun Frame(title: String, leave: () -> Unit, warning: String = "Exercises you finished are saved.", content: @Composable () -> Unit) {
     var ask by remember { mutableStateOf(false) }
     BackHandler { ask = true }
     KeepScreenOn()
-    if (ask) AlertDialog({ ask = false }, title = { Text("Stop now?") }, text = { Text("Exercises you finished are saved.") },
+    if (ask) AlertDialog({ ask = false }, title = { Text("Stop now?") }, text = { Text(warning) },
         confirmButton = { TextButton(leave) { Text("Stop") } }, dismissButton = { TextButton({ ask = false }) { Text("Go on") } })
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -240,7 +240,7 @@ fun YogaScreen(store: Store, close: () -> Unit) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp)) { Finished("Well done", listOf(it), close) }
         return
     }
-    Frame("Yoga: ${s.name}", close) {
+    Frame("Yoga: ${s.name}", close, "Yoga counts only when you reach the end. You can skip poses.") {
         if (over) {
             Spacer(Modifier.height(8.dp))
             Text("How was the session?", style = type.headlineMedium, fontWeight = FontWeight.Bold)
