@@ -1,8 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- To find the phone's voice. The app asks for no permissions and cannot go online. -->
+    <!-- To find the phone's voice. -->
     <queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>
+    <!-- Only for its own updates from GitHub, and only when you agree to one. Android asks as well. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <application
+        android:name=".StadigApp"
+        android:dataExtractionRules="@xml/backup"
+        android:usesCleartextTraffic="${cleartext}"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -17,5 +23,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <receiver android:name=".InstallResult" android:exported="false" />
     </application>
 </manifest>

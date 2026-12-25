@@ -11,7 +11,7 @@ if [ ! -f stadig.keystore ]; then
     -keystore stadig.keystore -alias stadig -storepass "$pass" -keypass "$pass" -keyalg RSA -keysize 3072 -validity 20000 -dname "CN=stadig"
 fi
 # Only for tests.
-unset VERSION_CODE
+unset VERSION_CODE UPDATE_API
 tools/gradle.sh -q assembleRelease
 mkdir -p dist
 cp app/build/outputs/apk/release/app-release.apk dist/stadig.apk

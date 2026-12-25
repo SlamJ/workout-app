@@ -1,5 +1,6 @@
 package com.slamj.stadig
 
+import android.app.Application
 import android.content.Context
 import android.content.res.Configuration
 import android.os.Bundle
@@ -16,6 +17,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import java.io.File
 import java.time.LocalDate
 
@@ -53,11 +57,20 @@ sealed interface Page {
     data object Settings : Page
 }
 
+class StadigApp : Application() {
+    lateinit var updates: Updates
+    override fun onCreate() { super.onCreate(); updates = Updates(this, CoroutineScope(SupervisorJob() + Dispatchers.Main)) }
+}
+
 class MainActivity : ComponentActivity() {
     private fun bars() { enableEdgeToEdge(); window.isNavigationBarContrastEnforced = false }
 
     /** Dark mode may switch in the middle of a session. The session goes on, only the colours change. */
     override fun onConfigurationChanged(newConfig: Configuration) { super.onConfigurationChanged(newConfig); bars() }
+
+    private val updates get() = (application as StadigApp).updates
+    override fun onStart() { super.onStart(); updates.shown() }
+    override fun onStop() { super.onStop(); updates.hidden() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

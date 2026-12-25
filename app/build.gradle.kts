@@ -17,6 +17,10 @@ android {
         // Every commit gets a higher version, so new APKs install over old ones.
         versionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
         versionName = "1.0.$versionCode"
+        // Tests point the updates at a pretend GitHub. Only then is a connection without encryption allowed.
+        val api = System.getenv("UPDATE_API") ?: "https://api.github.com"
+        buildConfigField("String", "UPDATE_API", "\"$api\"")
+        manifestPlaceholders["cleartext"] = api.startsWith("http://").toString()
     }
     // The key stays out of git. tools/build-apk.sh creates it.
     val key = rootProject.file("stadig.keystore")
@@ -29,7 +33,7 @@ android {
         isMinifyEnabled = true; isShrinkResources = true
         proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -44,4 +48,5 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 }

@@ -116,6 +116,8 @@ fun TodayScreen(store: Store, modifier: Modifier, open: (Page) -> Unit, check: (
             Text(if (did) "Done for today" else "Today", Modifier.weight(1f), style = type.headlineLarge, fontWeight = FontWeight.Bold)
             IconButton({ open(Page.Settings) }) { Icon(Icons.Rounded.Settings, "Settings") }
         }
+        val updates = (LocalContext.current.applicationContext as StadigApp).updates
+        if (updates.now.found != null) Tile { UpdateButton(updates) }
         Tile {
             val n = thisWeek(d.log, today); val row = weeksInARow(d.log, d.goal, today)
             Text("This week: $n of ${d.goal} sessions", style = type.titleMedium)
@@ -313,6 +315,7 @@ fun SettingsScreen(store: Store, back: () -> Unit) {
                 }
                 if (note.isNotEmpty()) Text(note)
             }
+            Tile { UpdateSettings((context.applicationContext as StadigApp).updates) }
         }
     }
 }

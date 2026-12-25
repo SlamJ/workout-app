@@ -1,0 +1,5 @@
+<!-- Android's backup gets your progress, never the key for GitHub. -->
+<data-extraction-rules>
+    <cloud-backup><include domain="file" path="stadig.json" /></cloud-backup>
+    <device-transfer><include domain="file" path="stadig.json" /></device-transfer>
+</data-extraction-rules>

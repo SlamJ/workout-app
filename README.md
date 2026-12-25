@@ -1,6 +1,6 @@
 # Stadig
 
-An Android app for strength, balance and yoga without equipment, to grow old without being held back by your body. Stadig is Swedish for steady. There is no account, it asks for no permissions and it cannot go online.
+An Android app for strength, balance and yoga without equipment, to grow old without being held back by your body. Stadig is Swedish for steady. There is no account. It goes online only to look for updates, only if you turn that on, and only to GitHub.
 
 - **It picks the session.** Strength and yoga take turns, with a day between two strength days. You press Start.
 - **It does the progression.** Eight ladders of exercises (legs, push, hips, upper back, core, balance, calves, getting up from the floor) and six yoga levels. After each exercise you say how it felt, and it says what you do next time.
@@ -22,6 +22,12 @@ An Android app for strength, balance and yoga without equipment, to grow old wit
 
 The rules are in `Progress.kt`, the exercises in `Program.kt`.
 
+## Install
+
+Download `stadig.apk` from the newest release on GitHub and open it. It needs Android 13 or newer.
+
+The app can tell you about new versions and install them: Settings, Updates, Turn on. The repository is private, so this needs a fine-grained GitHub key that can read the Contents of this repository and nothing else; the app opens the form for it. It shows what is new and asks. Nothing is downloaded before you agree, and Android asks once more before it installs.
+
 ## Build
 
 Needs Linux with podman.
@@ -31,6 +37,15 @@ tools/build-apk.sh      # makes dist/stadig.apk, for Android 13 or newer
 ```
 
 **Back up `stadig.keystore` and `keystore.properties`.** The first build creates them and git ignores them. Android only installs an update signed with the same key. The version is the number of commits, so commit first.
+
+## Release
+
+Commit first: the version is 1.0. and the number of commits.
+
+```
+V=v1.0.$(git rev-list --count HEAD)
+tools/build-apk.sh && git push origin main && gh release create "$V" dist/stadig.apk --target "$(git rev-parse HEAD)" --title "Stadig ${V#v}"
+```
 
 ## Test
 
