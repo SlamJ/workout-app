@@ -1,0 +1,6 @@
+# Only for on-device tests; building the APK does not need it.
+FROM localhost/sam-stadig-build
+RUN (yes || true) | sdkmanager --licenses >/dev/null \
+ && sdkmanager --install emulator "system-images;android-35;default;x86_64" >/dev/null \
+ && apt-get update -qq && apt-get install -y -qq libpulse0 libnss3 libx11-xcb1 libxcb-cursor0 libgl1 libxkbfile1 >/dev/null
+RUN echo no | avdmanager create avd -n test -k "system-images;android-35;default;x86_64" -d pixel_6

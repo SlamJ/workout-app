@@ -1,0 +1,50 @@
+<!doctype html><meta charset=utf-8><style>body{margin:0;background:#F3EEE4;font:15px sans-serif}div{display:inline-block;margin:4px;background:#fff;border-radius:10px;text-align:center}</style><script src=figures.js></script><script>
+// Draws figures.txt the same way as Figure.kt, to look at every picture at once: tools/figures.sh
+const L={thigh:23,shin:22,torso:27,arm:15,fore:15}
+const C={skin:'#D9976F',skin2:'#B97A55',top:'#E2725B',top2:'#BC5743',leg:'#2F4858',leg2:'#1F323E',hair:'#4A2F27',prop:'#CDBFA8',line:'#B5A68D',mat:'#A9C5B4'}
+const rad=a=>a*Math.PI/180, ang=a=>[Math.sin(rad(a)),Math.cos(rad(a))]
+function ik(r,t,a,b,s){let dx=t[0]-r[0],dy=t[1]-r[1],d=Math.hypot(dx,dy)||.01,ux=dx/d,uy=dy/d
+ d=Math.min(Math.max(d,Math.abs(a-b)+.1),a+b-.01);let x=(a*a-b*b+d*d)/(2*d),h=Math.sqrt(Math.max(0,a*a-x*x))*s*Math.min(1,Math.max(0,(.975-d/(a+b))/.1))
+ return [[r[0]+ux*x-uy*h,r[1]+uy*x+ux*h],[r[0]+ux*d,r[1]+uy*d]]}
+function parse(t){const m={};for(const l of t.split('\n')){if(!l.trim()||l[0]=='#')continue;const[n,...p]=l.trim().split(/ +/);const f={...(m[n]?.at(-1)||{view:'side'})}
+ for(const q of p){const[k,v]=q.split('=');f[k]=k=='view'?v:v.split(',').map(Number)}(m[n]??=[]).push(f)}return m}
+function draw(g,p){const v=(k,d)=>p[k]?p[k][0]:d,side=p.view=='side',back=v('back',0),u=ang(back),hip=p.hip,lf=[-u[1],u[0]]
+ const add=(a,b,s)=>[a[0]+b[0]*s,a[1]+b[1]*s]
+ const circ=(c,r,col)=>{g.fillStyle=col;g.beginPath();g.arc(c[0],c[1],r,0,7);g.fill()}
+ const cap=(a,b,r,q,col)=>{const d=Math.hypot(b[0]-a[0],b[1]-a[1]);circ(a,r,col);circ(b,q,col);if(d<=Math.abs(r-q))return
+  const t=Math.atan2(b[1]-a[1],b[0]-a[0]),o=Math.acos((r-q)/d);g.beginPath();for(const[c,w,e]of[[a,r,t+o],[b,q,t+o],[b,q,t-o],[a,r,t-o]])g.lineTo(c[0]+w*Math.cos(e),c[1]+w*Math.sin(e));g.fill()}
+ const neck=add(hip,u,L.torso),hw=side?0:4.6,sw=side?0:8.2
+ const n=add(add(hip,u,L.torso*.55),lf,v('curve',0))
+ const H=[add(hip,lf,hw),add(hip,lf,-hw)],S=[add(add(neck,u,-1),lf,sw),add(add(neck,u,-1),lf,-sw)]
+ const off=side?[2,.6]:[0,0]
+ const leg=(i,col,skin,edge)=>{const k='f'+i;const o0=i==2&&!p[k]?off:[0,0];let t=add(p[k]||p.f1,o0,1);const a=ik(add(H[i-1],o0,1),t,L.thigh*v('u'+i,1),L.shin*v('s'+i,1),(side||i==2?1:-1)*v('k'+i,1))
+  const ta=v('t'+i,p['f'+i]?0:v('t1',0));let toe;if(side)toe=[a[1][0]+Math.cos(rad(ta))*7,a[1][1]-Math.sin(rad(ta))*7-(Math.abs(ta)<20||ta>150?1.4:0)]
+  else{const d=[a[1][0]-a[0][0],a[1][1]-a[0][1]],q=Math.hypot(...d),o=i==1?-1:1;toe=[a[1][0]+d[0]/q*2+(p.view=='top'||Math.abs(back)>60&&p.f1[0]<20&&hip[1]<25?d[0]/q*2:o*3.4),a[1][1]+d[1]/q*1.2]}
+  const calf=[a[0][0]*.62+a[1][0]*.38,a[0][1]*.62+a[1][1]*.38],D=(e,c1,c2)=>{cap(a[1],toe,2.2+e,1.5+e,c2);if(side&&Math.abs(ta)<20)circ(add(a[1],[-1.2,-.8],1),2+e,c2);cap(H[i-1],a[0],5.4+e,3.5+e,c1);cap(a[0],calf,3.5+e,3.3+e,c1);cap(calf,a[1],3.3+e,2+e,c1)}
+  if(edge)D(.55,edge,edge);D(0,col,skin)}
+ const arm=(i,skin,sl,edge)=>{const o0=i==2&&!p['h2']?off:[0,0];let t=add(p['h'+i]||p.h1,o0,1);const a=ik(add(S[i-1],o0,1),t,L.arm,L.fore,(side||i==1?-1:1)*v('e'+i,1)),d=[a[1][0]-a[0][0],a[1][1]-a[0][1]],q=Math.hypot(...d)
+  const hand=add(a[1],[d[0]/q,d[1]/q],2.4),m=[S[i-1][0]*.45+a[0][0]*.55,S[i-1][1]*.45+a[0][1]*.55],D=(e,c1,c2)=>{cap(S[i-1],a[0],3.1+e,2.4+e,c1);cap(a[0],a[1],2.4+e,1.6+e,c1);cap(a[1],hand,1.8+e,1.5+e,c1);cap(S[i-1],m,3.5+e,3.1+e,c2)}
+  if(edge)D(.55,edge,edge);D(0,skin,sl)}
+ const torso=()=>{const N=14,pt=t=>[(1-t)**2*hip[0]+2*t*(1-t)*n[0]+t*t*neck[0],(1-t)**2*hip[1]+2*t*(1-t)*n[1]+t*t*neck[1]]
+  for(let i=0;i<N;i++){const a=i/N,b=(i+1)/N,r=t=>side?5.7-1.2*Math.sin(Math.min(1,t*2.2)*Math.PI)+(t>.45?1.1*Math.sin((t-.45)/.55*Math.PI*.8):0):1
+   if(side)cap(pt(a),pt(b),r(a),r(b),a<.12?C.leg:C.top)}
+  if(!side){const w=[[0,4.6],[.35,4],[.7,5.6],[.95,7]];for(let i=0;i<3;i++){const[a,x]=w[i],[b,y]=w[i+1],A=pt(a),B=pt(b),q=3.4
+    const c=i==0&&0?C.leg:C.top;g.fillStyle=c;g.beginPath();[[A,x+q],[add(B,u,.4),y+q],[add(B,u,.4),-y-q],[A,-x-q]].forEach(([c,s])=>g.lineTo(c[0]+lf[0]*s,c[1]+lf[1]*s));g.fill()}
+   cap(add(pt(.95),lf,6.6),add(pt(.95),lf,-6.6),3.6,3.6,C.top);cap(add(hip,lf,4),add(hip,lf,-4),4.4,4.4,C.leg)}}
+ const head=()=>{const a=v('head',back),d=ang(a),f=[d[1],-d[0]],c=add(neck,d,11);cap(add(neck,d,-1),add(neck,d,6),2.7,2.4,C.skin)
+  const cl=v('closed',0)
+  if(side){circ(add(add(c,f,-1.2),d,.9),6.3,C.hair);circ(add(add(c,f,-6.6),d,2.5),2.6,C.hair);circ(add(add(c,f,1.1),d,-.7),5.3,C.skin);circ(add(add(c,f,6.2),d,-.9),1,C.skin);circ(add(add(c,f,-1.3),d,-1),1.3,C.skin2)
+   const e=add(add(c,f,3.9),d,.4);g.strokeStyle=C.hair;g.lineWidth=.7;if(cl){g.beginPath();g.moveTo(...add(e,f,-1));g.lineTo(...add(e,f,1));g.stroke()}else circ(e,.7,C.hair)}
+  else{circ(add(c,d,.8),6.4,C.hair);if(v('away',0)){circ(add(c,d,1),2.6,C.skin2+'00');circ(add(c,d,6),2.6,C.hair)}else{circ(add(c,d,7),2.6,C.hair);const s=v('face',0);circ(add(add(c,d,-.8),f,s*1.5),5.3,C.skin);circ(add(add(c,d,-1.2),f,s*4.6),.9,C.skin2)
+   for(const x of[-1.9,1.9]){const e=add(add(c,d,0),f,x+s*2);if(cl){g.strokeStyle=C.hair;g.lineWidth=.7;g.beginPath();g.moveTo(...add(e,f,-1));g.lineTo(...add(e,f,1));g.stroke()}else circ(e,.7,C.hair)}}}}
+ if(side){arm(2,C.skin2,C.top2);leg(2,C.leg2,C.skin2);head();torso();leg(1,C.leg,C.skin,C.leg2);arm(1,C.skin,C.top,C.top2)}
+ else{leg(1,C.leg,C.skin,C.leg2);leg(2,C.leg,C.skin,C.leg2);head();torso();arm(1,C.skin,C.top,C.top2);arm(2,C.skin,C.top,C.top2)}}
+function props(g,p,x0,x1){const box=(x,y,w,h,c=C.prop)=>{g.fillStyle=c;g.beginPath();g.roundRect(x,y,w,h,1);g.fill()}
+ if(p.wallback)box(5,0,90,118,'#ECE4D6');if(p.view=='top'){Math.abs(p.back[0])>45?box(-8,4,122,52,C.mat):box(24,-4,52,104,C.mat);return}
+ box(x0,-2,x1-x0,2,C.mat)
+ if(p.wall)box(p.wall[0],0,5,112);if(p.counter){box(p.counter[0]-6,p.counter[1]-3,x1-p.counter[0]+6,3,C.line);box(p.counter[0]-2,0,x1-p.counter[0]+2,p.counter[1]-3)}
+ if(p.chair){const[x,s]=p.chair;box(x,0,2,21,C.line);box(x+20,0,2,21,C.line);box(x-1,19,24,3);box(s<0?x-1:x+20.5,19,2.5,28)}}
+onload=()=>{const m=parse(FIG),q=new URLSearchParams(location.search),from=+(q.get('from')||0),to=+(q.get('to')||99),Z=+(q.get('z')||2)
+ Object.entries(m).slice(from,to).forEach(([n,fs])=>{const uniq=fs;const d=document.createElement('div');d.append(n,document.createElement('br'))
+  for(const f of uniq){const c=document.createElement('canvas');c.width=132*Z;c.height=118*Z;const g=c.getContext('2d');g.setTransform(Z,0,0,-Z,14*Z,112*Z);props(g,f,-14,118);draw(g,f);d.append(c)}document.body.append(d)})}
+</script>

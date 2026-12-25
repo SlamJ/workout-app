@@ -1,0 +1,129 @@
+# Every picture in the app. One line is one frame: name, then what differs from the frame before with the same name.
+# The floor is y=0, a standing person is about 92 tall. hip=x,y. back and head are angles: 0 up, 90 to the right, -90 to the left.
+# h1 h2 hands and f1 f2 ankles (1 is near, or left in a front view). t1 t2 foot angles: 0 flat, 90 toes down, -90 toes up, 180 toes to the left.
+# pingpong=1 plays the frames there and back, end=1 stays on the last frame.
+# curve bends the back, k1 k2 e1 e2 = -1 bend a knee or elbow the other way, s1 s2 shorten a shin and u1 u2 a thigh that points at you.
+# view=front or top. chair=x,side  wall=x  counter=x,height
+chair-squat hip=50,48 back=3 h1=82,74 f1=50,3 chair=12,-1
+chair-squat hip=28,28 back=25 h1=70,54
+squat hip=50,48 back=3 h1=82,74 f1=50,3
+squat hip=32,25 back=35 h1=80,54 head=20
+split-squat hip=48,44 back=0 f1=66,3 f2=28,9 t2=55 h1=52,48
+split-squat hip=48,27 h1=52,31
+reverse-lunge hip=61,48 back=0 f1=62,3 f2=60,3 h1=65,52
+reverse-lunge hip=44,27 f2=24,9 t2=55 h1=48,31
+raised-split-squat hip=50,45 back=5 f1=62,3 f2=21,25 t2=172 h1=54,49 chair=3,-1
+raised-split-squat hip=45,29 back=12 h1=50,33
+one-leg-sit hip=50,48 back=3 f1=50,3 f2=66,12 t2=-10 h1=82,74 chair=12,-1
+one-leg-sit hip=28,28 back=30 f2=70,13 t2=-35 h1=74,54
+wall-push-up hip=56,47 back=13 f1=46,3 h1=88,70 wall=91
+wall-push-up hip=62.5,45 back=22 f1=46,4 t1=10
+counter-push-up hip=48.9,41 back=40 f1=20,7 t1=40 h1=82,42 counter=80,40
+counter-push-up hip=54.5,35.5 back=50
+knee-push-up hip=55,17 back=56 f1=21,20 t1=-140 h1=78,2.5 head=66
+knee-push-up hip=58.3,10.5 back=77
+push-up hip=56.4,23 back=70.5 f1=14,8 t1=62 h1=82,2.5
+push-up hip=58.9,11.5 back=86
+feet-raised-push-up hip=59,30.5 back=87 f1=14,28 t1=62 h1=85,2.5 chair=0,-1
+feet-raised-push-up hip=58,19 back=102
+bridge hip=56,6.5 back=-90 f1=80,3 h1=59,3 head=-90
+bridge hip=53.4,21 back=-120 head=-92
+marching-bridge hip=53.4,21 back=-120 head=-92 f1=80,3 f2=78,3 h1=59,3
+marching-bridge f1=77,38
+marching-bridge f1=80,3
+marching-bridge f2=77,38
+one-leg-bridge hip=56,6.5 back=-90 head=-90 f1=80,3 f2=94,28 t2=-50 h1=59,3
+one-leg-bridge hip=53.4,21 back=-120 head=-92 f2=92,44
+one-leg-hinge hip=50,48 back=0 f1=50,3 f2=46,6 t2=20 h1=53,44
+one-leg-hinge hip=46,46 back=82 f2=3,51 t2=85 h1=74,20
+chair-bridge hip=50,6.5 back=-90 head=-90 f1=84,25 t1=-60 f2=62,51 t2=-85 h1=53,3 chair=78,1
+chair-bridge hip=46,22.5 back=-125 head=-92 f2=60,66
+wall-slide view=front hip=50,48 f1=44,3 f2=56,3 h1=28,88 h2=72,88 e1=-1 e2=-1 wallback=1
+wall-slide h1=33,103 h2=67,103
+chest-lift hip=50,6.5 back=90 f1=6,4 t1=175 h1=48,5
+chest-lift back=70 curve=-3 head=78 h1=48,13
+w-press view=top hip=45,30 back=90 f1=1,36 f2=1,24 h1=80,56 h2=80,4 e1=-1 e2=-1 away=1
+w-press h1=99,48 h2=99,12
+superman end=1 hip=50,6.5 back=88 f1=6,4 t1=175 h1=108,4
+superman back=74 curve=-3 head=78 f1=8,14 h1=108,24
+reverse-plank end=1 hip=48,7 back=-25 h1=24,2.5 f1=90,3.5 t1=-65
+reverse-plank hip=48.3,20 back=-68
+dead-bug hip=50,6.5 back=-90 h1=23,40 h2=25,40 f1=72,29 f2=74,29 t1=-20
+dead-bug h2=-8,12 f1=94,11
+dead-bug h2=25,40 f1=72,29
+dead-bug h1=-8,12 f2=94,11
+bird-dog hip=50,27 back=79 f1=29,5 t1=175 h1=76,2.5 head=85
+bird-dog h1=107,37 f2=5,29 t2=95
+bird-dog h1=76,2.5 f2=31,5 t2=175
+bird-dog h2=107,37 f1=5,29 t1=95
+knee-plank hip=58,11.5 back=74 f1=21,20 t1=-140 h1=99,3 head=82
+plank hip=56.6,15 back=82 f1=12,8 t1=62 h1=98,3
+knee-side-plank view=front hip=51,16 back=66 f1=22,10 f2=22,5 s1=.25 s2=.25 h1=77,68 h2=101,3 e2=-1
+side-plank view=front hip=51,18.5 back=73 f1=8,9 f2=8,4 h1=77,68 h2=101,3 e2=-1
+heel-to-toe hip=51,48 back=0 f1=56,3 f2=46,3 h1=68,50 h2=34,50
+one-leg-stand hip=50,48 back=0 f1=50,3 f2=52,22 t2=20 h1=66,50 h2=36,50
+one-leg-closed hip=50,48 back=0 f1=50,3 f2=52,22 t2=20 h1=66,50 h2=36,50 closed=1
+head-turns view=front hip=50,48 f1=47,3 f2=55,22 u2=.6 h1=20,54 h2=80,54 face=-1
+head-turns face=1
+one-leg-reach hip=48,46 back=5 f1=50,3 f2=55,9 h1=54,50
+one-leg-reach hip=42,38 back=20 f2=82,5 t2=5 h1=48,42
+calf-raise hip=50,48 back=0 f1=50,3 h1=77,70 wall=80
+calf-raise hip=52,52 f1=52.3,6.8 t1=48
+two-up-one-down hip=52,52 back=0 f1=52.3,6.8 t1=48 h1=77,70 wall=80
+two-up-one-down f2=44,24 t2=40
+two-up-one-down hip=50,48 f1=50,3 t1=0 f2=42,18
+one-leg-calf-raise hip=50,48 back=0 f1=50,3 f2=42,18 t2=40 h1=77,70 wall=80
+one-leg-calf-raise hip=52,52 f1=52.3,6.8 t1=48 f2=44,24
+chair-get-up pingpong=1 hip=46,27 back=5 f1=65,3 f2=24,7 t2=65 h1=78,24 chair=74,1
+chair-get-up hip=50,42 back=40 f2=40,7 t2=45
+chair-get-up hip=62,48 back=0 f2=62,3 t2=0 h1=66,45
+kneel-to-stand hip=46,27 back=0 f1=65,3 f2=24,7 t2=65 h1=66,28
+kneel-to-stand hip=62,48 f2=60,3 t2=0 h1=65,45
+down-and-up pingpong=1 hip=50,48 back=0 f1=50,3 f2=48,3 h1=53,44
+down-and-up hip=40,27 back=8 f1=59,3 f2=18,7 t2=65 h1=60,28
+down-and-up hip=40,27 back=79 f1=19,5 t1=-185 f2=21,5 t2=175 h1=66,2.5
+down-and-up hip=60,16 back=79 f1=25,24 t1=-140 f2=26,24.5 t2=220 h1=70,2.5
+down-and-up hip=60,6.5 back=90 f1=16,4 t1=-185 f2=16.5,4 t2=175 h1=80,2.5
+one-hand-get-up pingpong=1 hip=50,48 back=0 f1=52,3 f2=48,3 h1=53,44
+one-hand-get-up hip=36,18 back=30 h1=28,16
+one-hand-get-up hip=34,7 back=5 f1=50,4 f2=54,4 h1=20,3
+no-hands-get-up pingpong=1 hip=50,48 back=0 f1=52,3 f2=48,3 h1=80,72
+no-hands-get-up hip=36,18 back=40 h1=80,44
+no-hands-get-up hip=34,7 back=8 f1=50,4 f2=54,4 h1=66,34
+march hip=50,48 back=0 f1=50,3 f2=60,26 h1=62,58 h2=38,52
+march f2=50,3 h1=52,46 h2=50,46
+march f1=60,26 h1=38,52 h2=62,58
+march f1=50,3 h1=52,46 h2=50,46
+arm-sweep pingpong=1 view=front hip=50,48 f1=43,3 f2=57,3 h1=32,46 h2=68,46
+arm-sweep h1=10,76 h2=90,76
+arm-sweep h1=36,108 h2=64,108
+child hip=27,17 back=97 curve=3 f1=24,5 t1=175 h1=88,3 head=108
+cat-cow hip=50,27 back=80 curve=7 f1=29,5 t1=175 h1=76,2.5 head=150
+cat-cow curve=-6 head=45
+sphinx hip=46,6.5 back=62 curve=-3 f1=2,4 t1=175 h1=86,3 head=25
+cobra hip=46,6.5 back=48 curve=-4 f1=2,4 t1=175 h1=70,2.5 head=15
+puppy hip=44,27 back=113 f1=23,5 t1=175 h1=100,3 head=118 curve=-2
+bridge-pose hip=53.4,21 back=-120 head=-92 f1=80,3 h1=59,3
+knees-to-chest hip=50,8 back=-90 f1=55,33 t1=20 h1=42,33
+lying-twist view=top hip=50,42 f1=72,22 f2=75,18 k1=-1 k2=1 h1=8,69 h2=92,69 face=-1
+rest view=top hip=50,48 f1=40,3 f2=60,3 h1=30,43 h2=70,43 closed=1
+legs-up-wall hip=66,8 back=-90 f1=74,53 t1=-88 h1=68.5,4 wall=81
+reach hip=50,48 back=0 f1=50,3 h1=45,108
+fold hip=45,47 back=155 f1=50,3 h1=62,3 head=168 curve=2 e1=-1
+half-lift hip=45,47 back=88 f1=50,3 h1=57,22 head=80
+low-lunge hip=52,23 back=0 f1=74,3 f2=18,5 t2=175 h1=46,85
+down-dog hip=46,43.5 back=134 f1=24,4 h1=90,2 head=142
+warrior-1 hip=54,29 back=0 f1=76,3 f2=17,3 h1=47,90
+warrior-2 view=front hip=50,30 f1=9,3 f2=76,3 h1=8,57 h2=92,57 face=1
+triangle view=front hip=48,42 back=72 f1=20,3 f2=76,3 h1=74,95 h2=77,12
+side-angle view=front hip=50,30 back=50 f1=9,3 f2=78,3 h1=100,77 h2=88,24 e2=-1
+tree view=front hip=50,48 f1=47,3 f2=50,25 h1=44.5,68 h2=55.5,68
+chair-pose hip=36,33 back=25 f1=50,3 h1=72,86 head=15
+seated-fold hip=36,7 back=50 curve=3 f1=81,4 t1=-80 h1=76,14 head=65
+garland hip=38,13 back=18 f1=50,3 h1=62,34
+pigeon hip=46,9 back=5 f1=58,4 s1=.5 t1=0 f2=2,4 t2=175 h1=62,3
+warrior-3 hip=46,47 back=85 f1=50,3 f2=2,50 t2=88 h1=106,53
+boat hip=46,7 back=-28 f1=82,34 t1=-40 h1=68,30
+crescent hip=54,29 back=0 f1=76,3 f2=17,8 t2=55 h1=47,90
+chair-stand hip=50,48 back=3 h1=59,68 f1=50,3 chair=12,-1
+chair-stand hip=28,28 back=20 h1=46,45
