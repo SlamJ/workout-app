@@ -5,6 +5,7 @@ An Android app for strength, balance, yoga and walking without equipment, to gro
 - **It picks the session.** Strength and yoga take turns, with a day between two strength days. You press Start.
 - **It does the progression.** Eight ladders of exercises (legs, push, hips, upper back, core, balance, calves, getting up from the floor) and six yoga levels. After each exercise you say how it felt, and it says what you do next time.
 - **Moving pictures** of every exercise and pose.
+- **Warm-up and cool-down** around every strength session: seven gentle moves before, four stretches after. The ten-minute session has two moves.
 - **Ten minutes** when time is short: one round of what you did longest ago, or a thinned-out yoga level.
 - **Not this one**: swap, leave out or pause an exercise, or switch off kneeling, weight on your hands or deep knee bends. An easier one stands in and your progress waits.
 - **Walking** with a timer, steps and a weekly goal.

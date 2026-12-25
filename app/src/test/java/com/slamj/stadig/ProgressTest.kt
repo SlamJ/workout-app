@@ -10,7 +10,7 @@ class ProgressTest {
 
     @Test fun everyStepHasAPicture() {
         val figures = readFigures(File("src/main/assets/figures.txt").readText())
-        val ids = STRENGTH.flatMap { l -> l.steps.map { it.id } } - "slow-push-up" + YOGA.steps.flatMap { s -> s.poses.map { it.id } } + WARM_UP.map { it.id } + TESTS.map { it.figure }
+        val ids = STRENGTH.flatMap { l -> l.steps.map { it.id } } - "slow-push-up" + YOGA.steps.flatMap { s -> s.poses.map { it.id } } + (WARM_UP + COOL_DOWN).map { it.id } + TESTS.map { it.figure }
         assertEquals(emptyList<String>(), ids.filter { it !in figures })
         assertEquals("unused pictures", emptyList<String>(), figures.keys.filter { it !in ids })
         // Nobody sinks into the floor, in any picture or on the way between two.
@@ -92,7 +92,7 @@ class ProgressTest {
     }
 
     @Test fun avoidNamesRealExercises() {
-        val ids = STRENGTH.flatMap { l -> l.steps.map { it.id } } + YOGA.steps.flatMap { s -> s.poses.map { it.id } }
+        val ids = STRENGTH.flatMap { l -> l.steps.map { it.id } } + YOGA.steps.flatMap { s -> s.poses.map { it.id } } + (WARM_UP + COOL_DOWN).map { it.id }
         assertEquals(emptyList<String>(), Avoid.entries.flatMap { a -> a.ids.filter { it !in ids } })
     }
 

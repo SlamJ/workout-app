@@ -143,6 +143,7 @@ fun TodayScreen(store: Store, modifier: Modifier, open: (Page) -> Unit, check: (
             Text("${plan.size} ${if (plan.size == 1) "exercise" else "exercises"}, about ${strengthMinutes(plan, d.sets, false)} minutes", style = type.bodyLarge)
             BigButton(if (half) "Continue" else if (did) "Do it today anyway" else "Start", enabled = plan.isNotEmpty(), onClick = strength)
             if (!half && short.isNotEmpty()) ShortButton { open(Page.Strength(short, System.currentTimeMillis(), true)) }
+            Around("Warm-up", warmUp(d, false), WARM)
             plan.forEach { p ->
                 val s = p.step
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -150,6 +151,7 @@ fun TodayScreen(store: Store, modifier: Modifier, open: (Page) -> Unit, check: (
                     Column { Text(s.name, style = type.titleMedium); Text("${d.sets} × ${s.amount(p.place.target)}", color = muted); if (p.swap) Text("Instead of ${p.ladder.steps[p.ladder.index(d.place(p.ladder).step)].name}", color = muted, style = type.bodyMedium) }
                 }
             }
+            Around("Cool-down stretch", coolDown(d, false), STRETCH)
         }
         if (!yoga && none.isNotEmpty()) Text("Left out for now: ${none.joinToString(", ") { it.name }}", color = muted)
         TextButton({ if (yoga) strength() else open(Page.Yoga(false)) }, Modifier.align(Alignment.CenterHorizontally)) {
@@ -160,6 +162,17 @@ fun TodayScreen(store: Store, modifier: Modifier, open: (Page) -> Unit, check: (
             Text(if (lastCheck == null) "Set your baseline" else "Time for your monthly check", style = type.titleMedium)
             Text("Four small tests, five minutes. They show whether the training works.", color = muted)
         }
+    }
+}
+
+/** The warm-up or the stretches in the list of a session. */
+@Composable
+private fun Around(name: String, moves: List<Pose>, seconds: Int) {
+    if (moves.isEmpty()) return
+    val minutes = (moves.sumOf { (seconds + 6) * if (it.sides) 2 else 1 } + 30) / 60
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Picture(moves.last().id, Modifier.size(84.dp, 64.dp), moving = false)
+        Column { Text(name, style = type.titleMedium); Text("${moves.size} moves, about $minutes minutes", color = muted) }
     }
 }
 

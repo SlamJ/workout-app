@@ -135,14 +135,25 @@ val LADDERS = STRENGTH + YOGA
 val WARM_UP = listOf(
     Pose("march", "March on the spot", "Lift your knees and swing your arms."),
     Pose("arm-sweep", "Arm sweeps", "Big slow arcs from your thighs to above your head."),
+    Pose("hip-circle", "Hip circles", "Hands on your hips. Draw big slow circles, and change direction halfway."),
+    Pose("ankle-rock", "Ankle rocks", "Fingertips on the wall. Rise onto your toes, then rock back and lift your toes."),
     Pose("cat-cow", "Cat and cow", "Round your back, then lift your chest."),
+    Pose("wrist-rock", "Wrist rocks", "On hands and knees, rock gently forward over your hands and back."),
     Pose("chair-squat", "Easy squats", "Only as low as feels good."),
+)
+
+/** After strength, when you are warm. Long stretches do more here than before. */
+val COOL_DOWN = listOf(
+    Pose("calf-stretch", "Calf stretch", "Hands on the wall, one leg back. Keep the back heel down and the knee straight.", sides = true),
+    Pose("low-lunge", "Hip stretch", "Back knee on the floor. Let your hips sink forward and reach up.", sides = true),
+    Pose("chest-stretch", "Chest stretch", "Hands together behind your back. Lift your chest and pull your shoulders back."),
+    Pose("seated-fold", "Back of the legs", "Legs long, or knees a little bent. Lean forward from the hips."),
 )
 
 /** Things you can switch off for a while. The app then takes an easier exercise without them, or leaves it out. */
 enum class Avoid(val label: String, vararg val ids: String) {
-    KNEELING("Kneeling", "knee-push-up", "knee-plank", "knee-side-plank", "bird-dog", "chair-get-up", "kneel-to-stand", "down-and-up", "child", "cat-cow", "puppy", "low-lunge", "pigeon"),
-    HANDS("Weight on my hands", "counter-push-up", "knee-push-up", "push-up", "slow-push-up", "feet-raised-push-up", "reverse-plank", "bird-dog", "chair-get-up", "down-and-up", "one-hand-get-up", "cat-cow", "down-dog", "cobra"),
+    KNEELING("Kneeling", "knee-push-up", "knee-plank", "knee-side-plank", "bird-dog", "chair-get-up", "kneel-to-stand", "down-and-up", "child", "cat-cow", "puppy", "low-lunge", "pigeon", "wrist-rock"),
+    HANDS("Weight on my hands", "counter-push-up", "knee-push-up", "push-up", "slow-push-up", "feet-raised-push-up", "reverse-plank", "bird-dog", "chair-get-up", "down-and-up", "one-hand-get-up", "cat-cow", "down-dog", "cobra", "wrist-rock"),
     KNEES("Deep knee bends", "squat", "split-squat", "reverse-lunge", "raised-split-squat", "one-leg-sit", "one-leg-reach", "chair-get-up", "kneel-to-stand", "down-and-up", "one-hand-get-up", "no-hands-get-up", "child", "chair-pose", "garland", "low-lunge", "pigeon"),
 }
 

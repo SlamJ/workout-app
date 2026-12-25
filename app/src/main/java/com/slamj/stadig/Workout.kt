@@ -86,7 +86,7 @@ fun sides(id: String, name: String, how: String, seconds: Int, both: Boolean) =
 
 /** Plays timed pictures one after the other. [stop] gets the seconds held when you end a hold early. */
 @Composable
-fun Player(items: List<Timed>, sound: Sound, stop: ((Int) -> Unit)? = null, skipAll: (() -> Unit)? = null, done: () -> Unit) {
+fun Player(items: List<Timed>, sound: Sound, stop: ((Int) -> Unit)? = null, skip: String = "", skipAll: (() -> Unit)? = null, done: () -> Unit) {
     var at by remember { mutableIntStateOf(0) }
     var ready by remember { mutableStateOf(true) }
     var paused by remember { mutableStateOf(false) }
@@ -110,7 +110,7 @@ fun Player(items: List<Timed>, sound: Sound, stop: ((Int) -> Unit)? = null, skip
             FilledIconButton({ paused = !paused }, Modifier.size(64.dp)) { Icon(if (paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, if (paused) "Go on" else "Pause") }
             FilledTonalIconButton({ go(at + 1) }, Modifier.size(64.dp)) { Icon(Icons.Rounded.SkipNext, "Next") }
         }
-        if (skipAll != null) TextButton(skipAll) { Text("Skip the warm-up") }
+        if (skipAll != null) TextButton(skipAll) { Text(skip) }
     }
 }
 
@@ -150,7 +150,7 @@ fun Finished(title: String, lines: List<String>, close: () -> Unit) = Column(Mod
     BigButton("Done", onClick = close)
 }
 
-private enum class Part { WARM_UP, WORK, FEEL, REST, END }
+private enum class Part { WARM_UP, WORK, FEEL, REST, COOL_DOWN, END }
 
 @Composable
 fun StrengthScreen(store: Store, page: Page.Strength, close: () -> Unit) {
@@ -159,16 +159,17 @@ fun StrengthScreen(store: Store, page: Page.Strength, close: () -> Unit) {
     // The plan is made once. Saving a result must not change what is still to come.
     var plan by remember { mutableStateOf(page.plan) }
     val warm = remember { warmUp(store.data, page.short) }
-    var part by remember { mutableStateOf(if (store.data.log.any { it.id == page.session }) Part.WORK else if (warm.isEmpty()) Part.WORK else Part.WARM_UP) }
+    var part by remember { mutableStateOf(if (warm.isEmpty()) Part.WORK else Part.WARM_UP) }
     var at by remember { mutableIntStateOf(0) }
     var done by remember { mutableStateOf(emptyList<Int>()) }
     var said by remember { mutableStateOf(emptyList<String>()) }
     var skipped by remember { mutableIntStateOf(0) }
+    val cool = remember { coolDown(store.data, page.short) }
     var notThis by remember { mutableStateOf(false) }
     val now = plan[at]; val l = now.ladder; val p = now.place; val s = now.step
     LaunchedEffect(part, at, done) { moves++ }
 
-    fun nextExercise() { done = emptyList(); if (at == plan.lastIndex) part = Part.END else { at++; part = Part.REST } }
+    fun nextExercise() { done = emptyList(); if (at == plan.lastIndex) part = if (said.isEmpty() || cool.isEmpty()) Part.END else Part.COOL_DOWN else { at++; part = Part.REST } }
     fun set(n: Int) { done = done + n; part = if (done.size == sets) Part.FEEL else Part.REST }
 
     if (part == Part.END) {
@@ -191,9 +192,10 @@ fun StrengthScreen(store: Store, page: Page.Strength, close: () -> Unit) {
             }
         }, confirmButton = { TextButton({ notThis = false }) { Text("Back") } })
     }
-    Frame(if (part == Part.WARM_UP) "Warm-up" else "Exercise ${at + 1} of ${plan.size}: ${l.name}", close) {
+    Frame(if (part == Part.WARM_UP) "Warm-up" else if (part == Part.COOL_DOWN) "Cool-down" else "Exercise ${at + 1} of ${plan.size}: ${l.name}", close) {
         when (part) {
-            Part.WARM_UP -> Player(remember { warm.map { Timed(it.id, it.name, it.how, 30) } }, sound, skipAll = { part = Part.WORK }) { part = Part.WORK }
+            Part.WARM_UP -> Player(remember { warm.map { Timed(it.id, it.name, it.how, WARM) } }, sound, skip = "Skip the warm-up", skipAll = { part = Part.WORK }) { part = Part.WORK }
+            Part.COOL_DOWN -> Player(remember { cool.flatMap { sides(it.id, it.name, it.how, STRETCH, it.sides) } }, sound, skip = "Skip the stretches", skipAll = { part = Part.END }) { part = Part.END }
             Part.WORK -> key(s.id, done.size) { Work(s, p.target, done.size + 1, sets, sound, { notThis = true }) { set(it) } }
             Part.FEEL -> {
                 Spacer(Modifier.height(8.dp))

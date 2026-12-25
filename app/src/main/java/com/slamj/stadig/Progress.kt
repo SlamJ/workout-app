@@ -130,7 +130,10 @@ fun shortStrength(d: Data, today: Long): List<Planned> {
     return picked.sortedBy { all.indexOf(it.ladder) }
 }
 
-fun warmUp(d: Data, short: Boolean) = WARM_UP.filter { d.allowed(it.id) }.take(if (short) 2 else 4)
+fun warmUp(d: Data, short: Boolean) = WARM_UP.filter { d.allowed(it.id) }.take(if (short) 2 else WARM_UP.size)
+fun coolDown(d: Data, short: Boolean) = if (short) emptyList() else COOL_DOWN.filter { d.allowed(it.id) }
+const val WARM = 30
+const val STRETCH = 25
 fun rest(short: Boolean) = if (short) 30 else REST
 
 /** The poses of a level that are allowed. The short version keeps the beginning and the end and thins out the rest. */
@@ -171,7 +174,7 @@ fun weeksInARow(log: List<Session>, goal: Int, today: Long): Int {
 
 fun strengthMinutes(plan: List<Planned>, sets: Int, short: Boolean): Int {
     val work = plan.sumOf { val s = it.step; sets * (it.place.target * (if (s.seconds) 1 else 4) * (if (s.sides) 2 else 1) + rest(short) + 10) }
-    return (work + (if (short) 2 else 4) * 35 + 59) / 60
+    return (work + if (short) 2 * (WARM + 6) else WARM_UP.size * (WARM + 6) + COOL_DOWN.sumOf { (STRETCH + 6) * if (it.sides) 2 else 1 }).let { (it + 59) / 60 }
 }
 
 fun yogaMinutes(poses: List<Pose>, hold: Int) = (poses.sumOf { (hold * it.times + 6) * if (it.sides) 2 else 1 } + 59) / 60
