@@ -1,10 +1,15 @@
 # Stadig
 
-An Android app for strength, balance and yoga without equipment, to grow old without being held back by your body. Stadig is Swedish for steady. There is no account. It goes online only to look for updates, only if you turn that on, and only to GitHub.
+An Android app for strength, balance, yoga and walking without equipment, to grow old without being held back by your body. Stadig is Swedish for steady. There is no account. It goes online only to look for updates, only if you turn that on, and only to GitHub.
 
 - **It picks the session.** Strength and yoga take turns, with a day between two strength days. You press Start.
 - **It does the progression.** Eight ladders of exercises (legs, push, hips, upper back, core, balance, calves, getting up from the floor) and six yoga levels. After each exercise you say how it felt, and it says what you do next time.
 - **Moving pictures** of every exercise and pose.
+- **Ten minutes** when time is short: one round of what you did longest ago, or a thinned-out yoga level.
+- **Not this one**: swap, leave out or pause an exercise, or switch off kneeling, weight on your hands or deep knee bends. An easier one stands in and your progress waits.
+- **Walking** with a timer, steps and a weekly goal.
+- **A resistance band**, if you have one: five pulling exercises for the upper back.
+- **A reminder**, one quiet message on days when a session is due.
 - **Monthly check**: chair stands, one-leg stand, getting up from the floor, reaching for your toes. This shows whether it works.
 
 ## How you move up
@@ -21,6 +26,12 @@ An Android app for strength, balance and yoga without equipment, to grow old wit
 | Six weeks away | one step back |
 
 The rules are in `Progress.kt`, the exercises in `Program.kt`.
+
+## Battery
+
+- A walk keeps only the moment it began. Steps come from the phone's own low-power step counter, in batches of up to five minutes, and only during a walk. There is no GPS and no wake lock. A forgotten walk stops counting after four hours.
+- The reminder wakes the phone once a day, for a moment. Without a reminder or a walk, nothing runs in the background.
+- In a session the screen stays on, but not when nothing has happened for ten minutes.
 
 ## Install
 

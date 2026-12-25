@@ -47,10 +47,15 @@ fun rememberSound(voice: Boolean): Sound {
     return s
 }
 
+/** Goes up whenever something happens in a session. */
+private var moves by mutableIntStateOf(0)
+
+/** Keeps the screen on, but not when nothing has happened for ten minutes: a forgotten session must not empty the battery. */
 @Composable
 fun KeepScreenOn() {
     val view = LocalView.current
-    DisposableEffect(Unit) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
+    LaunchedEffect(moves) { view.keepScreenOn = true; delay(600_000); view.keepScreenOn = false }
+    DisposableEffect(Unit) { onDispose { view.keepScreenOn = false } }
 }
 
 /** Counts [seconds] down. Also right when the app was in the background for a while. */
@@ -87,6 +92,7 @@ fun Player(items: List<Timed>, sound: Sound, stop: ((Int) -> Unit)? = null, skip
     var paused by remember { mutableStateOf(false) }
     val x = items[at]
     fun go(n: Int) { if (n > items.lastIndex) done() else { at = n.coerceAtLeast(0); ready = true; paused = false } }
+    LaunchedEffect(at, paused) { moves++ }
     LaunchedEffect(at) { val same = at > 0 && items[at - 1].id == x.id; sound.say(if (same && x.side == 2) "Right side" else x.name + if (x.side > 0) ". ${x.sideName}" else "") }
     val left = countdown(at to ready, if (ready) 6 else x.seconds, paused, { sound.beep() }) { sound.beep(true); if (ready) ready = false else go(at + 1) }
 
@@ -149,15 +155,18 @@ private enum class Part { WARM_UP, WORK, FEEL, REST, END }
 @Composable
 fun StrengthScreen(store: Store, page: Page.Strength, close: () -> Unit) {
     val sound = rememberSound(store.data.voice)
-    val sets = remember { store.data.sets }
+    val sets = remember { if (page.short) 1 else store.data.sets }
     // The plan is made once. Saving a result must not change what is still to come.
-    val plan = remember { page.ladders.map { it to afterBreak(it, store.data.place(it), today()) } }
-    var part by remember { mutableStateOf(if (store.data.log.any { it.id == page.session }) Part.WORK else Part.WARM_UP) }
+    var plan by remember { mutableStateOf(page.plan) }
+    val warm = remember { warmUp(store.data, page.short) }
+    var part by remember { mutableStateOf(if (store.data.log.any { it.id == page.session }) Part.WORK else if (warm.isEmpty()) Part.WORK else Part.WARM_UP) }
     var at by remember { mutableIntStateOf(0) }
     var done by remember { mutableStateOf(emptyList<Int>()) }
     var said by remember { mutableStateOf(emptyList<String>()) }
     var skipped by remember { mutableIntStateOf(0) }
-    val (l, p) = plan[at]; val s = l.steps[l.index(p.step)]
+    var notThis by remember { mutableStateOf(false) }
+    val now = plan[at]; val l = now.ladder; val p = now.place; val s = now.step
+    LaunchedEffect(part, at, done) { moves++ }
 
     fun nextExercise() { done = emptyList(); if (at == plan.lastIndex) part = Part.END else { at++; part = Part.REST } }
     fun set(n: Int) { done = done + n; part = if (done.size == sets) Part.FEEL else Part.REST }
@@ -169,10 +178,23 @@ fun StrengthScreen(store: Store, page: Page.Strength, close: () -> Unit) {
         }
         return
     }
+    if (notThis) {
+        val other = remember(at) { store.data.easier(l, s.id, today()) }
+        fun leave() { notThis = false; skipped++; nextExercise() }
+        fun swap() { notThis = false; done = emptyList(); plan = plan.toMutableList().also { it[at] = other!! } }
+        AlertDialog({ notThis = false }, title = { Text("Not ${s.name}?") }, text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (other != null) FilledTonalButton({ swap() }, Modifier.fillMaxWidth()) { Text("${other.step.name} today") }
+                FilledTonalButton({ leave() }, Modifier.fillMaxWidth()) { Text("Leave it out today") }
+                FilledTonalButton({ store.save(store.data.copy(paused = store.data.paused + s.id)); if (other != null) swap() else leave() }, Modifier.fillMaxWidth()) { Text("Pause it until I say so") }
+                Text("Your progress on it stays. You find paused exercises under Progress. In the settings you can switch off all kneeling, weight on your hands or deep knee bends.", color = muted, style = type.bodyMedium)
+            }
+        }, confirmButton = { TextButton({ notThis = false }) { Text("Back") } })
+    }
     Frame(if (part == Part.WARM_UP) "Warm-up" else "Exercise ${at + 1} of ${plan.size}: ${l.name}", close) {
         when (part) {
-            Part.WARM_UP -> Player(remember { WARM_UP.map { Timed(it.id, it.name, it.how, 30) } }, sound, skipAll = { part = Part.WORK }) { part = Part.WORK }
-            Part.WORK -> Work(s, p.target, done.size + 1, sets, sound, { skipped++; nextExercise() }) { set(it) }
+            Part.WARM_UP -> Player(remember { warm.map { Timed(it.id, it.name, it.how, 30) } }, sound, skipAll = { part = Part.WORK }) { part = Part.WORK }
+            Part.WORK -> key(s.id, done.size) { Work(s, p.target, done.size + 1, sets, sound, { notThis = true }) { set(it) } }
             Part.FEEL -> {
                 Spacer(Modifier.height(8.dp))
                 Text("How did ${s.name} feel?", style = type.headlineMedium, fontWeight = FontWeight.Bold)
@@ -180,12 +202,12 @@ fun StrengthScreen(store: Store, page: Page.Strength, close: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 FeelButtons { f ->
                     // Skipped exercises keep the session open, so you can still do them today.
-                    val text = store.record(page.session, false, l, p, done, f, finished = at == plan.lastIndex && skipped == 0)
+                    val text = store.record(page.session, false, now, done, f, finished = at == plan.lastIndex && skipped == 0)
                     said = said + "${s.name}. $text"; nextExercise()
                 }
             }
             else -> {
-                val left = countdown(at to done.size, REST, tick = { sound.beep() }) { sound.beep(true); part = Part.WORK }
+                val left = countdown(at to done.size, rest(page.short), tick = { sound.beep() }) { sound.beep(true); part = Part.WORK }
                 Column(Modifier.fillMaxSize(), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
                     if (done.isEmpty() && said.isNotEmpty()) Tile { Text(said.last(), style = type.titleMedium) }
                     Text("Rest", style = type.headlineMedium, fontWeight = FontWeight.Bold)
@@ -223,16 +245,17 @@ private fun Work(s: Step, target: Int, set: Int, sets: Int, sound: Sound, skip: 
             }
             BigButton(if (s.sides) "I did $n each side" else "I did $n") { done(n) }
         }
-        TextButton(skip) { Text("Leave this one out today") }
+        TextButton(skip) { Text("Not this one") }
     }
 }
 
 @Composable
-fun YogaScreen(store: Store, close: () -> Unit) {
+fun YogaScreen(store: Store, short: Boolean, close: () -> Unit) {
     val sound = rememberSound(store.data.voice)
     val p = remember { afterBreak(YOGA, store.data.place(YOGA), today()) }
     val s = YOGA.steps[YOGA.index(p.step)]
     val session = remember { System.currentTimeMillis() }
+    val poses = remember { yogaPoses(store.data, s, p.target, short) }
     var over by remember { mutableStateOf(false) }
     var said by remember { mutableStateOf<String?>(null) }
     said?.let {
@@ -245,8 +268,8 @@ fun YogaScreen(store: Store, close: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             Text("How was the session?", style = type.headlineMedium, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
-            FeelButtons { said = store.record(session, true, YOGA, p, listOf(p.target), it, finished = true) }
-        } else Player(remember { s.poses.flatMap { sides(it.id, it.name, it.how, p.target * it.times, it.sides) } }, sound) { over = true }
+            FeelButtons { said = store.record(session, true, Planned(YOGA, p), listOf(p.target), it, finished = true, keep = short && it != Feel.HURT) }
+        } else Player(remember { poses.flatMap { sides(it.id, it.name, it.how, p.target * it.times, it.sides) } }, sound) { over = true }
     }
 }
 

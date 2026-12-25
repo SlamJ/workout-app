@@ -59,7 +59,7 @@ fun SubPage(title: String, back: () -> Unit, content: @Composable (PaddingValues
 /** First start: safety, then one easy question per ladder to find where to begin. */
 @Composable
 fun Welcome(store: Store) {
-    val ask = remember { STRENGTH.filter { it.id !in listOf("back", "calves") } }
+    val ask = remember { STRENGTH.filter { it.id !in listOf("back", "calves") && !it.band } }
     var at by remember { mutableIntStateOf(-1) }
     var places by remember { mutableStateOf(emptyMap<String, Place>()) }
     BackHandler(at >= 0) { at-- }
@@ -105,11 +105,13 @@ fun Welcome(store: Store) {
 fun TodayScreen(store: Store, modifier: Modifier, open: (Page) -> Unit, check: () -> Unit) {
     val d = store.data; val today = today()
     val yoga = yogaNext(d.log, today)
-    val ladders = strengthToday(d.log, today)
-    val half = d.log.lastOrNull()?.let { !it.finished && it.day == today && !it.yoga } == true && ladders.isNotEmpty()
+    val plan = strengthToday(d, today); val short = shortStrength(d, today)
+    val none = d.strength().filter { d.planned(it, today) == null }
+    val half = d.log.lastOrNull()?.let { !it.finished && it.day == today && !it.yoga } == true && plan.isNotEmpty()
     val did = d.log.any { it.day == today && it.finished }
     val y = afterBreak(YOGA, d.place(YOGA), today); val level = YOGA.steps[YOGA.index(y.step)]
-    val strength = { open(Page.Strength(ladders, if (half) d.log.last().id else System.currentTimeMillis())) }
+    val poses = yogaPoses(d, level, y.target, false)
+    val strength = { open(Page.Strength(plan, if (half) d.log.last().id else System.currentTimeMillis(), false)) }
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -126,27 +128,31 @@ fun TodayScreen(store: Store, modifier: Modifier, open: (Page) -> Unit, check: (
             }
             if (row > 0) Text(if (row == 1) "Goal reached 1 week in a row" else "Goal reached $row weeks in a row", color = muted)
         }
+        WalkTile(store)
         if (did) Text("Rest is when you get stronger. This is what comes next:", style = type.bodyLarge)
         if (yoga) Tile {
             Text("Yoga", style = type.headlineSmall, fontWeight = FontWeight.Bold)
-            Text("Level ${YOGA.index(y.step) + 1}: ${level.name}, about ${yogaMinutes(level, y.target)} minutes", style = type.bodyLarge)
-            BigButton(if (did) "Do it today anyway" else "Start") { open(Page.Yoga) }
+            Text("Level ${YOGA.index(y.step) + 1}: ${level.name}, about ${yogaMinutes(poses, y.target)} minutes", style = type.bodyLarge)
+            BigButton(if (did) "Do it today anyway" else "Start") { open(Page.Yoga(false)) }
+            if (yogaMinutes(poses, y.target) > SHORT) ShortButton { open(Page.Yoga(true)) }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(level.poses) { Column(Modifier.width(110.dp)) { Picture(it.id, Modifier.size(110.dp, 90.dp), moving = false); Text(it.name, style = type.bodyMedium) } }
+                items(poses) { Column(Modifier.width(110.dp)) { Picture(it.id, Modifier.size(110.dp, 90.dp), moving = false); Text(it.name, style = type.bodyMedium) } }
             }
         } else Tile {
             Text("Strength and balance", style = type.headlineSmall, fontWeight = FontWeight.Bold)
-            Text("${ladders.size} ${if (ladders.size == 1) "exercise" else "exercises"}, about ${strengthMinutes(d, ladders, today)} minutes", style = type.bodyLarge)
-            BigButton(if (half) "Continue" else if (did) "Do it today anyway" else "Start", onClick = strength)
-            ladders.forEach { l ->
-                val p = afterBreak(l, d.place(l), today); val s = l.steps[l.index(p.step)]
+            Text("${plan.size} ${if (plan.size == 1) "exercise" else "exercises"}, about ${strengthMinutes(plan, d.sets, false)} minutes", style = type.bodyLarge)
+            BigButton(if (half) "Continue" else if (did) "Do it today anyway" else "Start", enabled = plan.isNotEmpty(), onClick = strength)
+            if (!half && short.isNotEmpty()) ShortButton { open(Page.Strength(short, System.currentTimeMillis(), true)) }
+            plan.forEach { p ->
+                val s = p.step
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Picture(s.id, Modifier.size(84.dp, 64.dp), moving = false)
-                    Column { Text(s.name, style = type.titleMedium); Text("${d.sets} × ${s.amount(p.target)}", color = muted) }
+                    Column { Text(s.name, style = type.titleMedium); Text("${d.sets} × ${s.amount(p.place.target)}", color = muted); if (p.swap) Text("Instead of ${p.ladder.steps[p.ladder.index(d.place(p.ladder).step)].name}", color = muted, style = type.bodyMedium) }
                 }
             }
         }
-        TextButton({ if (yoga) strength() else open(Page.Yoga) }, Modifier.align(Alignment.CenterHorizontally)) {
+        if (!yoga && none.isNotEmpty()) Text("Left out for now: ${none.joinToString(", ") { it.name }}", color = muted)
+        TextButton({ if (yoga) strength() else open(Page.Yoga(false)) }, Modifier.align(Alignment.CenterHorizontally)) {
             Text(if (yoga) "Strength instead" else "Yoga instead")
         }
         val lastCheck = d.checks.maxOfOrNull { it.day }
@@ -154,9 +160,11 @@ fun TodayScreen(store: Store, modifier: Modifier, open: (Page) -> Unit, check: (
             Text(if (lastCheck == null) "Set your baseline" else "Time for your monthly check", style = type.titleMedium)
             Text("Four small tests, five minutes. They show whether the training works.", color = muted)
         }
-        if (d.log.isEmpty()) Text("Walking counts too: about 30 brisk minutes on most days is the best companion to this.", color = muted)
     }
 }
+
+@Composable
+private fun ShortButton(onClick: () -> Unit) = OutlinedButton(onClick, Modifier.fillMaxWidth()) { Text("Only $SHORT minutes today") }
 
 @Composable
 fun Steps(l: Ladder, p: Place) = Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -177,7 +185,8 @@ fun ProgressScreen(store: Store, modifier: Modifier, open: (Ladder) -> Unit) {
             Text("Progress", style = type.headlineLarge, fontWeight = FontWeight.Bold)
             Text(if (d.log.isEmpty()) "Each bar is a ladder from easy to hard." else "${d.log.size} sessions since ${date(d.log.first().day)}", style = type.bodyLarge, color = muted)
         }
-        items(LADDERS) { l ->
+        item { WalkHistory(d) }
+        items(d.strength() + YOGA) { l ->
             val p = d.place(l); val i = l.index(p.step); val s = l.steps[i]; val up = l.steps.getOrNull(i + 1)
             Tile(onClick = { open(l) }) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -186,6 +195,7 @@ fun ProgressScreen(store: Store, modifier: Modifier, open: (Ladder) -> Unit) {
                         Text(l.name, style = type.labelLarge, color = muted)
                         Text(s.name, style = type.titleMedium)
                         Text("Now ${s.amount(p.target)}" + if (up != null) ", at ${s.hi} comes ${up.name}" else "", style = type.bodyMedium, color = muted)
+                        if (!d.allowed(s.id)) Text("Paused" + (d.planned(l, today())?.let { ", ${it.step.name} stands in" } ?: ""), style = type.bodyMedium, color = MaterialTheme.colorScheme.tertiary)
                     }
                 }
                 Steps(l, p)
@@ -210,6 +220,7 @@ fun DetailScreen(store: Store, l: Ladder, back: () -> Unit) {
                         }
                         Column {
                             Text(s.name, style = type.titleMedium, fontWeight = if (i == now) FontWeight.Bold else null)
+                            if (!d.allowed(s.id)) Text(if (s.id in d.paused) "Paused" else "Switched off in the settings", color = MaterialTheme.colorScheme.tertiary)
                             Text(if (i == now) "You are here: ${s.amount(p.target)}" else "From ${s.lo} to ${s.amount(s.hi)}", color = muted)
                         }
                     }
@@ -222,7 +233,11 @@ fun DetailScreen(store: Store, l: Ladder, back: () -> Unit) {
                                 Column { Text(pose.name, style = type.titleSmall); Text(pose.how, style = type.bodyMedium) }
                             }
                         }
-                        if (i != now) OutlinedButton({ store.save(d.copy(places = d.places + (l.id to start(l, i)))) }) { Text("Train this one") }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (i != now) OutlinedButton({ store.save(d.copy(places = d.places + (l.id to start(l, i)), paused = d.paused - s.id)) }) { Text("Train this one") }
+                            if (s.id in d.paused) OutlinedButton({ store.save(d.copy(paused = d.paused - s.id)) }) { Text("Use it again") }
+                            else if (l !== YOGA) TextButton({ store.save(d.copy(paused = d.paused + s.id)) }) { Text("Pause this one") }
+                        }
                     }
                 }
             }
@@ -285,7 +300,7 @@ fun SettingsScreen(store: Store, back: () -> Unit) {
     restored?.let { r ->
         AlertDialog({ restored = null }, title = { Text("Replace your progress?") },
             text = { Text("The copy has ${r.log.size} sessions. It replaces the ${d.log.size} sessions on this phone.") },
-            confirmButton = { TextButton({ store.save(r); restored = null; note = "Copy restored." }) { Text("Replace") } },
+            confirmButton = { TextButton({ store.save(r); Reminder.set(context, r); restored = null; note = "Copy restored." }) { Text("Replace") } },
             dismissButton = { TextButton({ restored = null }) { Text("Cancel") } })
     }
     SubPage("Settings", back) { pad ->
@@ -300,6 +315,7 @@ fun SettingsScreen(store: Store, back: () -> Unit) {
                 Choice((1..3).toList(), d.sets, { "$it" }) { store.save(d.copy(sets = it)) }
                 Text("One when time is short, two as a habit, three when you want more.", color = muted)
             }
+            MoreSettings(store)
             Tile {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) { Text("Voice", style = type.titleMedium); Text("Says the next pose, so you need not look at the phone.", color = muted) }

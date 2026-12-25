@@ -13,7 +13,7 @@ class Step(
     fun amount(n: Int) = (if (seconds) "$n seconds" else "$n times") + if (sides) " each side" else if (poses.isNotEmpty()) " for each pose" else ""
 }
 
-class Ladder(val id: String, val name: String, val why: String, val steps: List<Step>) {
+class Ladder(val id: String, val name: String, val why: String, val steps: List<Step>, val band: Boolean = false) {
     fun index(step: String) = steps.indexOfFirst { it.id == step }.coerceAtLeast(0)
 }
 
@@ -55,6 +55,13 @@ val STRENGTH = listOf(
         hold("superman", "Superman hold", 10, 40, "Lift arms, chest and legs a little and make yourself long. Look at the floor and keep breathing."),
         hold("reverse-plank", "Reverse plank", 10, 40, "Hands under your shoulders. Press your hips up until your body is straight and open your chest."),
     )),
+    Ladder("pull", "Upper back with a band", "For pulling, carrying and standing tall. This takes the place of the upper back exercises without a band.", listOf(
+        reps("band-pull-apart", "Band pull-apart", 8, 20, "Hold the band in front of your chest with long arms. Pull it apart until your arms are wide, then go back slowly."),
+        reps("band-seated-row", "Seated band row", 8, 20, "Sit tall with the band around your feet. Check that it cannot slip off. Pull your elbows back along your ribs."),
+        reps("band-pull-down", "Band pull-down", 8, 15, "Hold the band above your head. Pull it apart and down to your upper chest, then go back up slowly."),
+        reps("band-bent-row", "Bent-over band row", 8, 15, "Stand on the band, tip forward from the hips with a flat back. Pull your hands to your ribs. A thicker band or a shorter grip makes it harder."),
+        repsEach("band-one-arm-row", "One-arm band row", 8, 15, "One long step, the front foot on the band, the other hand on your thigh. Pull your hand to your hip. Too easy? Take a thicker band."),
+    ), band = true),
     Ladder("core", "Core", "For a middle that protects your back when you lift and twist.", listOf(
         repsEach("dead-bug", "Dead bug", 6, 12, "Press your lower back into the floor. Stretch out one arm and the opposite leg, come back, change sides."),
         repsEach("bird-dog", "Bird dog", 6, 12, "On hands and knees, stretch one arm and the opposite leg. Wait two seconds and keep your hips level."),
@@ -131,6 +138,13 @@ val WARM_UP = listOf(
     Pose("cat-cow", "Cat and cow", "Round your back, then lift your chest."),
     Pose("chair-squat", "Easy squats", "Only as low as feels good."),
 )
+
+/** Things you can switch off for a while. The app then takes an easier exercise without them, or leaves it out. */
+enum class Avoid(val label: String, vararg val ids: String) {
+    KNEELING("Kneeling", "knee-push-up", "knee-plank", "knee-side-plank", "bird-dog", "chair-get-up", "kneel-to-stand", "down-and-up", "child", "cat-cow", "puppy", "low-lunge", "pigeon"),
+    HANDS("Weight on my hands", "counter-push-up", "knee-push-up", "push-up", "slow-push-up", "feet-raised-push-up", "reverse-plank", "bird-dog", "chair-get-up", "down-and-up", "one-hand-get-up", "cat-cow", "down-dog", "cobra"),
+    KNEES("Deep knee bends", "squat", "split-squat", "reverse-lunge", "raised-split-squat", "one-leg-sit", "one-leg-reach", "chair-get-up", "kneel-to-stand", "down-and-up", "one-hand-get-up", "no-hands-get-up", "child", "chair-pose", "garland", "low-lunge", "pigeon"),
+}
 
 /** A small test every month. It shows whether the training works for what matters: getting older well. */
 class Test(val id: String, val figure: String, val name: String, val how: String, val good: String, val unit: String, val kind: Kind, val lessIsBetter: Boolean = false, val options: List<String> = emptyList()) {

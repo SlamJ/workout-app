@@ -65,6 +65,7 @@ private val top = Color(0xFFE2725B); private val top2 = Color(0xFFBC5743)
 private val legs = Color(0xFF2F4858); private val legs2 = Color(0xFF1F323E)
 private val hair = Color(0xFF4A2F27)
 private val prop = Color(0xFFCDBFA8); private val propDark = Color(0xFFB5A68D); private val wallColor = Color(0xFFECE4D6)
+private val bandColor = Color(0xFF7A5C9E)
 val matColor = Color(0xFFA9C5B4)
 
 private fun rad(a: Float) = a * PI.toFloat() / 180
@@ -130,12 +131,14 @@ fun Pen.person(p: Frame) {
         draw(0f, color, foot)
     }
 
+    val hands = arrayOfNulls<P>(2)
     fun arm(i: Int, color: Color, sleeve: Color, edge: Color?) {
         val own = p.p("h$i"); val o = if (own == null) 1f else 0f; val root = shoulders[i - 1].plus(far, o)
         val sign = (if (side || i == 1) -1f else 1f) * p.n("e$i", 1f)
-        val (elbow, wrist) = bend(root, (own ?: p.p("h1")!!).plus(far, o), 15f, 15f, sign)
+        val (elbow, wrist) = bend(root, (own ?: p.p("h1")!!).plus(far, o), 15f * p.n("u${i + 2}", 1f), 15f * p.n("u${i + 2}", 1f), sign)
         val dx = wrist.x - elbow.x; val dy = wrist.y - elbow.y; val q = max(hypot(dx, dy), .01f)
         val hand = P(wrist.x + dx / q * 2.4f, wrist.y + dy / q * 2.4f)
+        hands[i - 1] = wrist
         val m = P(root.x * .45f + elbow.x * .55f, root.y * .45f + elbow.y * .55f)
         fun draw(e: Float, c: Color, s: Color) {
             cap(root, elbow, 3.1f + e, 2.4f + e, c); cap(elbow, wrist, 2.4f + e, 1.6f + e, c)
@@ -179,8 +182,10 @@ fun Pen.person(p: Frame) {
         }
     }
 
-    if (side) { arm(2, skin2, top2, null); leg(2, legs2, skin2, null); head(); torso(); leg(1, legs, skin, legs2); arm(1, skin, top, top2) }
-    else { leg(1, legs, skin, legs2); leg(2, legs, skin, legs2); head(); torso(); arm(1, skin, top, top2); arm(2, skin, top, top2) }
+    // Behind the near arm, in front of the rest.
+    fun band() { val h = hands[1]; if (p.n("band", 0f) == 2f && h != null) cap(p.p("h1")!!, h, .9f, .9f, bandColor) }
+    if (side) { arm(2, skin2, top2, null); leg(2, legs2, skin2, null); head(); torso(); leg(1, legs, skin, legs2); if (p.n("band", 0f) == 1f) cap(p.p("h1")!!, p.p("f1")!!, .9f, .9f, bandColor); arm(1, skin, top, top2) }
+    else { leg(1, legs, skin, legs2); leg(2, legs, skin, legs2); head(); torso(); arm(1, skin, top, top2); arm(2, skin, top, top2); band() }
 }
 
 /** left, bottom, right and top of a picture, over all its frames. */

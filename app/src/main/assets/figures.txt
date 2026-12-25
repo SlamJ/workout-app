@@ -127,3 +127,14 @@ boat hip=46,7 back=-28 f1=82,34 t1=-40 h1=68,30
 crescent hip=54,29 back=0 f1=76,3 f2=17,8 t2=55 h1=47,90
 chair-stand hip=50,48 back=3 h1=59,68 f1=50,3 chair=12,-1
 chair-stand hip=28,28 back=20 h1=46,45
+# band=1 draws a band from the near hand to the near foot, band=2 from hand to hand. u3 and u4 shorten an arm that points at you.
+band-pull-apart view=front hip=50,48 f1=43,3 f2=57,3 h1=45,66 h2=55,66 u3=.35 u4=.35 e1=-1 e2=-1 band=2
+band-pull-apart h1=11,73 h2=89,73 u3=1 u4=1
+band-seated-row hip=36,7 back=3 f1=80,4 t1=-80 h1=65,27 band=1
+band-seated-row back=-4 h1=41,20
+band-pull-down view=front hip=50,48 f1=43,3 f2=57,3 h1=31,103 h2=69,103 e1=-1 e2=-1 band=2
+band-pull-down h1=12,70 h2=88,70
+band-bent-row hip=42,45 back=62 f1=50,3 h1=63,28 band=1 head=68
+band-bent-row h1=55,47
+band-one-arm-row hip=42,40 back=60 f1=62,3 f2=24,7 t2=45 h1=64,24 h2=62,30 band=1 head=66
+band-one-arm-row h1=52,43

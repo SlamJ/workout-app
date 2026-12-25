@@ -12,13 +12,52 @@ data class Entry(val ladder: String, val step: String, val target: Int, val done
 data class Session(val id: Long, val day: Long, val yoga: Boolean, val finished: Boolean, val entries: List<Entry>)
 data class Check(val day: Long, val test: String, val value: Int)
 
+data class Walk(val day: Long, val minutes: Int, val steps: Int)
+
 data class Data(
     val started: Boolean = false, val sets: Int = 2, val goal: Int = 4, val voice: Boolean = true,
     val places: Map<String, Place> = emptyMap(), val log: List<Session> = emptyList(), val checks: List<Check> = emptyList(),
+    val walks: List<Walk> = emptyList(), val walkGoal: Int = 150,
+    /** Minutes after midnight, or -1 for no reminder. */
+    val reminder: Int = -1,
+    val band: Boolean = false, val avoid: Set<Avoid> = emptySet(), val paused: Set<String> = emptySet(),
 )
 
 fun start(l: Ladder, step: Int = 0) = Place(l.steps[step].id, l.steps[step].lo)
 fun Data.place(l: Ladder) = places[l.id] ?: start(l)
+
+/** With a band, pulling takes the place of the upper back exercises without one. */
+fun Data.strength() = STRENGTH.filter { if (band) it.id != "back" else !it.band }
+
+fun Data.allowed(id: String) = id !in paused && avoid.none { id in it.ids }
+
+/** What you do on a ladder today. [swap] is an easier exercise that stands in and has its own progress, so yours waits for you. */
+data class Planned(val ladder: Ladder, val place: Place, val swap: Boolean = false) { val step get() = ladder.steps[ladder.index(place.step)] }
+
+private const val SWAP = "/swap"
+fun Planned.key() = ladder.id + if (swap) SWAP else ""
+
+/** Null when nothing on the ladder is allowed right now. */
+fun Data.planned(l: Ladder, today: Long): Planned? {
+    val p = afterBreak(l, place(l), today)
+    return if (allowed(p.step)) Planned(l, p) else easier(l, p.step, today)
+}
+
+/** The nearest easier exercise that is allowed. */
+fun Data.easier(l: Ladder, than: String, today: Long): Planned? {
+    val i = (l.index(than) - 1 downTo 0).firstOrNull { allowed(l.steps[it].id) } ?: return null
+    val old = places[l.id + SWAP]?.let { afterBreak(l, it, today) }
+    if (old != null && l.index(old.step) <= i && allowed(old.step)) return Planned(l, old, true)
+    return l.steps[i].let { Planned(l, Place(it.id, round(it, (it.lo + it.hi) / 2)), true) }
+}
+
+/** Like [next], but never up to an exercise that is paused, or past the one a swap stands in for. */
+fun Data.after(p: Planned, done: List<Int>, feel: Feel, today: Long): Pair<Place, String> {
+    val l = p.ladder; val r = next(l, p.place, done, feel, today); val to = l.index(r.first.step)
+    val up = to > l.index(p.place.step)
+    if (!up || allowed(l.steps[to].id) && (!p.swap || to < l.index(place(l).step))) return r
+    return Place(p.step.id, p.step.hi, 0, 0, today) to "Same again next time: ${p.step.amount(p.step.hi)}. ${l.steps[to].name} waits for you."
+}
 
 /** After a break you start a bit lower: from two weeks 20% less, from six weeks one step easier. */
 fun afterBreak(l: Ladder, p: Place, today: Long): Place {
@@ -71,12 +110,49 @@ fun yogaNext(log: List<Session>, today: Long): Boolean {
 }
 
 /** Calves and getting up take turns. What you already did in an unfinished session today is left out. */
-fun strengthToday(log: List<Session>, today: Long): List<Ladder> {
+fun strengthToday(d: Data, today: Long): List<Planned> {
+    val log = d.log
     val open = log.lastOrNull { !it.yoga }?.takeIf { !it.finished && it.day == today }
     val before = log.count { !it.yoga } - if (open != null) 1 else 0
     val out = if (before % 2 == 0) "floor" else "calves"
     val did = open?.entries?.map { it.ladder }.orEmpty()
-    return STRENGTH.filter { it.id != out && it.id !in did }
+    return d.strength().filter { it.id != out && it.id !in did }.mapNotNull { d.planned(it, today) }
+}
+
+const val SHORT = 10
+
+/** What fits in ten minutes, one round each, beginning with what you did longest ago. */
+fun shortStrength(d: Data, today: Long): List<Planned> {
+    val all = d.strength()
+    val last = all.associate { l -> l.id to (d.log.lastOrNull { s -> s.entries.any { it.ladder == l.id } }?.day ?: 0L) }
+    val picked = mutableListOf<Planned>()
+    all.sortedBy { last[it.id] }.mapNotNull { d.planned(it, today) }.forEach { if (strengthMinutes(picked + it, 1, true) <= SHORT) picked += it }
+    return picked.sortedBy { all.indexOf(it.ladder) }
+}
+
+fun warmUp(d: Data, short: Boolean) = WARM_UP.filter { d.allowed(it.id) }.take(if (short) 2 else 4)
+fun rest(short: Boolean) = if (short) 30 else REST
+
+/** The poses of a level that are allowed. The short version keeps the beginning and the end and thins out the rest. */
+fun yogaPoses(d: Data, s: Step, hold: Int, short: Boolean): List<Pose> {
+    val l = s.poses.filter { d.allowed(it.id) }.toMutableList(); var i = 1
+    while (short && l.size > 3 && yogaMinutes(l, hold) > SHORT) { if (i >= l.size - 2) i = 1; l.removeAt(i++) }
+    return l
+}
+
+/** A reminder makes sense when you have not trained today, the week still needs it, and yesterday was free or time gets short. */
+fun remind(d: Data, today: Long): Boolean {
+    val missing = d.goal - thisWeek(d.log, today)
+    if (!d.started || missing <= 0 || d.log.any { it.day == today }) return false
+    val daysLeft = 7 - Math.floorMod(today + 3, 7L).toInt()
+    return d.log.none { it.day == today - 1 } || missing >= daysLeft
+}
+
+fun walked(d: Data, week: Long) = d.walks.filter { week(it.day) == week }.sumOf { it.minutes }
+
+/** The phone only says how many steps there were since it was switched on. This adds up those of one walk. */
+class StepSum(var total: Int = 0, var last: Long = -1) {
+    fun add(count: Long) { if (last >= 0) total += (if (count >= last) count - last else count).toInt(); last = count }
 }
 
 /** Epoch day 0 was a Thursday. */
@@ -93,20 +169,19 @@ fun weeksInARow(log: List<Session>, goal: Int, today: Long): Int {
     return n
 }
 
-fun strengthMinutes(d: Data, ladders: List<Ladder>, today: Long): Int {
-    val work = ladders.sumOf { l ->
-        val p = afterBreak(l, d.place(l), today); val s = l.steps[l.index(p.step)]
-        d.sets * (p.target * (if (s.seconds) 1 else 4) * (if (s.sides) 2 else 1) + REST + 10)
-    }
-    return (work + WARM_UP.size * 35 + 59) / 60
+fun strengthMinutes(plan: List<Planned>, sets: Int, short: Boolean): Int {
+    val work = plan.sumOf { val s = it.step; sets * (it.place.target * (if (s.seconds) 1 else 4) * (if (s.sides) 2 else 1) + rest(short) + 10) }
+    return (work + (if (short) 2 else 4) * 35 + 59) / 60
 }
 
-fun yogaMinutes(s: Step, hold: Int) = (s.poses.sumOf { (hold * it.times + 6) * if (it.sides) 2 else 1 } + 59) / 60
+fun yogaMinutes(poses: List<Pose>, hold: Int) = (poses.sumOf { (hold * it.times + 6) * if (it.sides) 2 else 1 } + 59) / 60
 
 const val REST = 60
 
 fun Data.toJson(): String = JSONObject().apply {
     put("app", "stadig"); put("started", started); put("sets", sets); put("goal", goal); put("voice", voice)
+    put("walkGoal", walkGoal); put("reminder", reminder); put("band", band); put("avoid", JSONArray(avoid.map { it.name })); put("paused", JSONArray(paused.toList()))
+    put("walks", JSONArray(walks.map { JSONObject().put("day", it.day).put("minutes", it.minutes).put("steps", it.steps) }))
     put("places", JSONObject().also { o -> places.forEach { (k, p) -> o.put(k, JSONObject().put("step", p.step).put("target", p.target).put("tops", p.tops).put("misses", p.misses).put("day", p.day)) } })
     put("log", JSONArray(log.map { s ->
         JSONObject().put("id", s.id).put("day", s.day).put("yoga", s.yoga).put("finished", s.finished).put("entries", JSONArray(s.entries.map { e ->
@@ -118,16 +193,18 @@ fun Data.toJson(): String = JSONObject().apply {
 
 private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
 
-/** Throws when the text is not a copy made by this app. */
+private fun JSONArray?.words() = if (this == null) emptyList() else (0 until length()).map { getString(it) }
+
+/** Throws when the text is not a copy made by this app. The opt values are newer than the first version, whose files do not have them. */
 fun readData(text: String): Data {
     val o = JSONObject(text)
     require(o.getString("app") == "stadig")
     val places = o.getJSONObject("places")
     return Data(
         o.getBoolean("started"), o.getInt("sets").coerceIn(1, 4), o.getInt("goal").coerceIn(1, 7), o.getBoolean("voice"),
-        LADDERS.filter { places.has(it.id) }.associate { l ->
-            val p = places.getJSONObject(l.id); val step = p.getString("step")
-            l.id to if (l.steps.none { it.id == step }) start(l) else Place(step, p.getInt("target").coerceAtLeast(1), p.getInt("tops"), p.getInt("misses"), p.getLong("day"))
+        LADDERS.flatMap { l -> listOf(l.id to l, l.id + SWAP to l) }.filter { places.has(it.first) }.associate { (key, l) ->
+            val p = places.getJSONObject(key); val step = p.getString("step")
+            key to if (l.steps.none { it.id == step }) start(l) else Place(step, p.getInt("target").coerceAtLeast(1), p.getInt("tops"), p.getInt("misses"), p.getLong("day"))
         },
         o.getJSONArray("log").objects().map { s ->
             Session(s.getLong("id"), s.getLong("day"), s.getBoolean("yoga"), s.getBoolean("finished"), s.getJSONArray("entries").objects().map { e ->
@@ -136,5 +213,8 @@ fun readData(text: String): Data {
             })
         },
         o.getJSONArray("checks").objects().map { Check(it.getLong("day"), it.getString("test"), it.getInt("value")) },
+        o.optJSONArray("walks")?.objects().orEmpty().map { Walk(it.getLong("day"), it.getInt("minutes"), it.getInt("steps")) },
+        o.optInt("walkGoal", 150), o.optInt("reminder", -1).coerceIn(-1, 1439), o.optBoolean("band"),
+        o.optJSONArray("avoid").words().mapNotNull { w -> Avoid.entries.find { it.name == w } }.toSet(), o.optJSONArray("paused").words().toSet(),
     )
 }

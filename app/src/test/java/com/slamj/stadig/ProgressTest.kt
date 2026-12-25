@@ -82,8 +82,65 @@ class ProgressTest {
     @Test fun anUnfinishedSessionGoesOn() {
         val log = listOf(s(10, false, false, "legs", "push"))
         assertFalse(yogaNext(log, 10))
-        assertEquals(listOf("hips", "back", "core", "balance", "calves"), strengthToday(log, 10).map { it.id })
-        assertTrue(strengthToday(log, 12).any { it.id == "floor" })
+        assertEquals(listOf("hips", "back", "core", "balance", "calves"), strengthToday(Data(log = log), 10).map { it.ladder.id })
+        assertTrue(strengthToday(Data(log = log), 12).any { it.ladder.id == "floor" })
+    }
+
+    @Test fun readsFilesOfTheFirstVersion() {
+        val old = """{"app":"stadig","started":true,"sets":2,"goal":4,"voice":true,"places":{"legs":{"step":"squat","target":12,"tops":1,"misses":0,"day":99}},"log":[],"checks":[]}"""
+        assertEquals(Data(started = true, places = mapOf("legs" to Place("squat", 12, 1, 0, 99))), readData(old))
+    }
+
+    @Test fun avoidNamesRealExercises() {
+        val ids = STRENGTH.flatMap { l -> l.steps.map { it.id } } + YOGA.steps.flatMap { s -> s.poses.map { it.id } }
+        assertEquals(emptyList<String>(), Avoid.entries.flatMap { a -> a.ids.filter { it !in ids } })
+    }
+
+    @Test fun swapsKeepYourPlace() {
+        val d = Data(places = mapOf("legs" to Place("split-squat", 9, day = 100)), avoid = setOf(Avoid.KNEES))
+        val p = d.planned(legs, 101)!!
+        assertEquals("chair-squat", p.place.step); assertTrue(p.swap); assertEquals("legs/swap", p.key())
+        // At the top of the easier one it stays there, and does not climb back to what is switched off.
+        assertEquals(Place("chair-squat", 15, day = 101), d.after(p.copy(place = Place("chair-squat", 15, 1)), listOf(15), Feel.EASY, 101).first)
+        assertEquals("split-squat", d.copy(avoid = emptySet()).planned(legs, 101)!!.place.step)
+        // One pause goes to the step below, and a swap never climbs past the paused one.
+        val one = Data(places = mapOf("legs" to Place("split-squat", 9, day = 100)), paused = setOf("split-squat")); val s = one.planned(legs, 101)!!
+        assertEquals("squat", s.place.step)
+        assertEquals("squat", one.after(s.copy(place = Place("squat", 20, 1)), listOf(20), Feel.EASY, 101).first.step)
+        assertNull(Data(paused = setOf("chair-squat")).planned(legs, 101))
+        // Not up into a paused step from your own place either.
+        assertEquals("chair-squat", Data(paused = setOf("squat")).after(Planned(legs, Place("chair-squat", 15, 1)), listOf(15), Feel.EASY, 101).first.step)
+    }
+
+    @Test fun bandTakesThePlaceOfBack() {
+        assertTrue(Data().strength().none { it.band })
+        assertEquals(listOf("pull"), Data(band = true).strength().map { it.id }.filter { it == "back" || it == "pull" })
+    }
+
+    @Test fun shortSessionsFit() {
+        val hard = Data(places = LADDERS.associate { l -> l.id to Place(l.steps.last().id, l.steps.last().hi, day = 100) })
+        for (d in listOf(Data(), hard, hard.copy(avoid = Avoid.entries.toSet()))) {
+            val s = shortStrength(d, 101); assertTrue(s.size >= 2); assertTrue(strengthMinutes(s, 1, true) <= SHORT)
+            YOGA.steps.forEach { l -> for (h in 20..45 step 5) { val p = yogaPoses(d, l, h, true); assertTrue(p.size >= 3); assertTrue("${l.id} $h", yogaMinutes(p, h) <= SHORT); assertEquals(l.poses.last(), p.last()) } }
+        }
+        // What was done longest ago comes first.
+        val log = listOf(s(99, false, true, "legs", "push", "hips"))
+        assertTrue(shortStrength(Data(log = log), 101).map { it.ladder.id }.containsAll(listOf("back", "core", "balance", "calves", "floor")))
+    }
+
+    @Test fun remindsOnlyWhenItHelps() {
+        val d = Data(started = true, goal = 2) // day 4 is a Monday, day 10 a Sunday
+        assertTrue(remind(d, 6)); assertFalse(remind(d.copy(started = false), 6))
+        assertFalse("done today", remind(d.copy(log = listOf(s(6, false))), 6))
+        assertFalse("yesterday, plenty of time", remind(d.copy(log = listOf(s(5, false))), 6))
+        assertTrue("yesterday, but the week ends", remind(d.copy(log = listOf(s(9, false))), 10))
+        assertFalse("goal reached", remind(d.copy(log = listOf(s(4, false), s(5, true))), 8))
+    }
+
+    @Test fun addsUpSteps() {
+        val s = StepSum(); s.add(5000); assertEquals(0, s.total); s.add(5120); assertEquals(120, s.total)
+        s.add(30); assertEquals("the phone was restarted", 150, s.total)
+        assertEquals(170, StepSum(s.total, s.last).apply { add(50) }.total)
     }
 
     @Test fun weeks() {
@@ -93,7 +150,7 @@ class ProgressTest {
     }
 
     @Test fun savesAndReads() {
-        val d = Data(true, 3, 5, false, mapOf("legs" to Place("squat", 12, 1, 0, 99)), listOf(Session(7, 99, false, true, listOf(Entry("legs", "squat", 11, listOf(11, 12), Feel.EASY)))), listOf(Check(99, "leg", 31)))
+        val d = Data(true, 3, 5, false, mapOf("legs" to Place("squat", 12, 1, 0, 99)), listOf(Session(7, 99, false, true, listOf(Entry("legs", "squat", 11, listOf(11, 12), Feel.EASY)))), listOf(Check(99, "leg", 31)), listOf(Walk(99, 30, 3000)), 90, 480, true, setOf(Avoid.KNEELING), setOf("squat"))
         assertEquals(d, readData(d.toJson()))
         assertThrows(Exception::class.java) { readData("{}") }
     }

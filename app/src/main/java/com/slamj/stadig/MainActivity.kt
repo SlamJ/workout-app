@@ -36,12 +36,12 @@ class Store(context: Context) {
     }
 
     /** Saves after every exercise, so nothing is lost when you stop halfway. Returns what happens next time. */
-    fun record(session: Long, yoga: Boolean, l: Ladder, from: Place, done: List<Int>, feel: Feel, finished: Boolean): String {
+    fun record(session: Long, yoga: Boolean, p: Planned, done: List<Int>, feel: Feel, finished: Boolean, keep: Boolean = false): String {
         val today = today()
-        val (place, text) = next(l, from, done, feel, today)
+        val (place, text) = if (keep) p.place.copy(day = today) to "Short and done. Next time goes on where you were." else data.after(p, done, feel, today)
         val old = data.log.lastOrNull { it.id == session } ?: Session(session, today, yoga, false, emptyList())
-        val new = old.copy(finished = finished, entries = old.entries + Entry(l.id, from.step, from.target, done, feel))
-        save(data.copy(places = data.places + (l.id to place), log = data.log.filter { it.id != session } + new))
+        val new = old.copy(finished = finished, entries = old.entries + Entry(p.ladder.id, p.place.step, p.place.target, done, feel))
+        save(data.copy(places = data.places + (p.key() to place), log = data.log.filter { it.id != session } + new))
         return text
     }
 }
@@ -50,16 +50,16 @@ fun today() = LocalDate.now().toEpochDay()
 
 sealed interface Page {
     data object Home : Page
-    data class Strength(val ladders: List<Ladder>, val session: Long) : Page
-    data object Yoga : Page
+    data class Strength(val plan: List<Planned>, val session: Long, val short: Boolean) : Page
+    data class Yoga(val short: Boolean) : Page
     data class Detail(val ladder: Ladder) : Page
     data class Try(val test: Test) : Page
     data object Settings : Page
 }
 
 class StadigApp : Application() {
-    lateinit var updates: Updates
-    override fun onCreate() { super.onCreate(); updates = Updates(this, CoroutineScope(SupervisorJob() + Dispatchers.Main)) }
+    lateinit var updates: Updates; lateinit var store: Store; lateinit var walker: Walker
+    override fun onCreate() { super.onCreate(); store = Store(this); walker = Walker(this); Reminder.set(this, store.data); updates = Updates(this, CoroutineScope(SupervisorJob() + Dispatchers.Main)) }
 }
 
 class MainActivity : ComponentActivity() {
@@ -69,13 +69,13 @@ class MainActivity : ComponentActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) { super.onConfigurationChanged(newConfig); bars() }
 
     private val updates get() = (application as StadigApp).updates
-    override fun onStart() { super.onStart(); updates.shown() }
+    override fun onStart() { super.onStart(); updates.shown(); (application as StadigApp).walker.shown(); Reminder.clear(this) }
     override fun onStop() { super.onStop(); updates.hidden() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         bars()
-        val store = Store(this)
+        val store = (application as StadigApp).store
         setContent { Theme { Surface(color = MaterialTheme.colorScheme.background) { App(store) } } }
     }
 }
@@ -104,7 +104,7 @@ fun App(store: Store) {
     if (!store.data.started) { Welcome(store); return }
     when (val p = page) {
         is Page.Strength -> StrengthScreen(store, p, home)
-        Page.Yoga -> YogaScreen(store, home)
+        is Page.Yoga -> YogaScreen(store, p.short, home)
         is Page.Detail -> DetailScreen(store, p.ladder, home)
         is Page.Try -> TryScreen(store, p.test, home)
         Page.Settings -> SettingsScreen(store, home)
