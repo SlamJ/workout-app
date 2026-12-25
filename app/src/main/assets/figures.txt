@@ -45,7 +45,7 @@ chest-lift back=70 curve=-3 head=78 h1=48,13
 w-press view=top hip=45,30 back=90 f1=1,36 f2=1,24 h1=80,56 h2=80,4 e1=-1 e2=-1 away=1
 w-press h1=99,48 h2=99,12
 superman end=1 hip=50,6.5 back=88 f1=6,4 t1=175 h1=108,4
-superman back=74 curve=-3 head=78 f1=8,14 h1=108,24
+superman back=74 curve=-3 head=78 h1=108,24
 reverse-plank end=1 hip=48,7 back=-25 h1=24,2.5 f1=90,3.5 t1=-65
 reverse-plank hip=48.3,20 back=-68
 dead-bug hip=50,6.5 back=-90 h1=23,40 h2=25,40 f1=72,29 f2=74,29 t1=-20

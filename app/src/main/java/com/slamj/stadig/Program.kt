@@ -26,8 +26,8 @@ private fun holdEach(id: String, name: String, lo: Int, hi: Int, how: String) = 
 
 val STRENGTH = listOf(
     Ladder("legs", "Legs", "For stairs, hills and getting out of a chair.", listOf(
-        reps("chair-squat", "Chair squat", 8, 15, "Sit down slowly until you touch the chair, then stand up. Push through your whole foot and keep your knees in line with your toes."),
-        reps("squat", "Squat", 8, 20, "Sit back as if there were a chair. Go as low as you can with your heels down and your back long."),
+        reps("chair-squat", "Chair squat", 8, 15, "Sit down slowly until you touch the chair, then stand up briskly. Push through your whole foot and keep your knees in line with your toes."),
+        reps("squat", "Squat", 8, 20, "Sit back as if there were a chair. Go as low as you can with your heels down and your back long. Slowly down, briskly up."),
         repsEach("split-squat", "Split squat", 6, 12, "Take one long step and stay there. Lower the back knee straight down, then push up through the front heel. Hold a wall if you wobble."),
         repsEach("reverse-lunge", "Reverse lunge", 6, 12, "Step back, lower the back knee almost to the floor, then push through the front heel to stand up again."),
         repsEach("raised-split-squat", "Raised split squat", 6, 12, "Rest the top of your back foot on a steady chair against a wall. Lower straight down. The front leg does the work."),
@@ -52,7 +52,7 @@ val STRENGTH = listOf(
         reps("wall-slide", "Wall slide", 8, 15, "Back, head and arms against the wall. Slide your arms up and down and keep them touching the wall."),
         reps("chest-lift", "Chest lift", 8, 15, "On your belly, arms by your sides. Lift your chest a little, pull your shoulder blades together, look at the floor."),
         reps("w-press", "W to Y", 8, 15, "On your belly, chest and arms just off the floor. Press your arms from a W to a Y and pull them back."),
-        hold("superman", "Superman hold", 10, 40, "Lift arms, chest and legs a little and make yourself long. Look at the floor and keep breathing."),
+        hold("superman", "Long chest lift", 10, 40, "On your belly, arms stretched out in front. Lift arms and chest a little and leave your legs on the floor. Look at the floor and keep breathing."),
         hold("reverse-plank", "Reverse plank", 10, 40, "Hands under your shoulders. Press your hips up until your body is straight and open your chest."),
     )),
     Ladder("pull", "Upper back with a band", "For pulling, carrying and standing tall. This takes the place of the upper back exercises without a band.", listOf(
@@ -110,7 +110,7 @@ private val warrior1 = Pose("warrior-1", "Warrior one", "Long step, front knee o
 private val warrior2 = Pose("warrior-2", "Warrior two", "Bend the front knee over the ankle, arms wide, look over your front hand.", sides = true)
 private val triangle = Pose("triangle", "Triangle", "Straight legs. Reach over the front leg, put your hand on the shin and open your chest.", sides = true)
 private val sideAngle = Pose("side-angle", "Side angle", "Forearm on the front thigh, other arm over your ear. One long line from foot to hand.", sides = true)
-private val tree = Pose("tree", "Tree", "Foot on the calf or thigh, never on the knee. Look at one point.", sides = true)
+private val tree = Pose("tree", "Tree", "Foot on the calf or thigh, never on the knee. Near a wall, and your toes may stay on the floor. Look at one point.", sides = true)
 private val chairPose = Pose("chair-pose", "Chair pose", "Sit back as if on a chair, arms up, weight on your heels.")
 private val seatedFold = Pose("seated-fold", "Seated forward fold", "Legs long, or knees a little bent. Lean forward from the hips.")
 private val garland = Pose("garland", "Deep squat", "Feet a bit wider than your hips, sink down. Put a rolled towel under your heels if they lift.")
@@ -123,8 +123,8 @@ private fun level(id: String, name: String, how: String, vararg poses: Pose) = S
 
 val YOGA = Ladder("yoga", "Yoga", "For joints that move freely and a calm head.", listOf(
     level("yoga-1", "On the floor", "Gentle and close to the ground.", child, catCow, puppy, sphinx, child, bridgePose, knees, twist, rest),
-    level("yoga-2", "First standing poses", "Folding, reaching and the first lunge.", catCow, reach, fold, halfLift, fold, lowLunge, downDog, sphinx, child, bridgePose, twist, rest),
-    level("yoga-3", "Warriors", "Strong legs and open hips.", catCow, downDog, fold, reach, chairPose, fold, lowLunge, warrior2, downDog, cobra, child, seatedFold, twist, rest),
+    level("yoga-2", "First standing poses", "Folding, reaching and the first lunge.", catCow, reach, tree, fold, halfLift, fold, lowLunge, downDog, sphinx, child, bridgePose, twist, rest),
+    level("yoga-3", "Warriors", "Strong legs and open hips.", catCow, downDog, fold, reach, tree, chairPose, fold, lowLunge, warrior2, downDog, cobra, child, seatedFold, twist, rest),
     level("yoga-4", "Triangle and tree", "Longer lines and balance.", catCow, downDog, fold, reach, warrior1, warrior2, triangle, tree, garland, downDog, cobra, child, seatedFold, twist, rest),
     level("yoga-5", "Deep hips", "High lunges, side angle and pigeon.", catCow, downDog, crescent, warrior2, sideAngle, triangle, tree, garland, downDog, cobra, pigeon, bridgePose, seatedFold, twist, wallLegs),
     level("yoga-6", "Strong and balanced", "Balance on one leg and a strong middle.", catCow, downDog, chairPose, fold, crescent, warrior1, warrior3, sideAngle, triangle, tree, garland, boat, cobra, pigeon, bridgePose, seatedFold, twist, wallLegs),
@@ -154,7 +154,9 @@ val COOL_DOWN = listOf(
 enum class Avoid(val label: String, vararg val ids: String) {
     KNEELING("Kneeling", "knee-push-up", "knee-plank", "knee-side-plank", "bird-dog", "chair-get-up", "kneel-to-stand", "down-and-up", "child", "cat-cow", "puppy", "low-lunge", "pigeon", "wrist-rock"),
     HANDS("Weight on my hands", "counter-push-up", "knee-push-up", "push-up", "slow-push-up", "feet-raised-push-up", "reverse-plank", "bird-dog", "chair-get-up", "down-and-up", "one-hand-get-up", "cat-cow", "down-dog", "cobra", "wrist-rock"),
-    KNEES("Deep knee bends", "squat", "split-squat", "reverse-lunge", "raised-split-squat", "one-leg-sit", "one-leg-reach", "chair-get-up", "kneel-to-stand", "down-and-up", "one-hand-get-up", "no-hands-get-up", "child", "chair-pose", "garland", "low-lunge", "pigeon"),
+    KNEES("Deep knee bends", "squat", "split-squat", "reverse-lunge", "raised-split-squat", "one-leg-sit", "one-leg-reach", "chair-get-up", "kneel-to-stand", "down-and-up", "one-hand-get-up", "no-hands-get-up", "child", "chair-pose", "garland", "low-lunge", "pigeon", "warrior-1", "warrior-2", "side-angle", "crescent"),
+    /** For weak bones: the UK consensus on osteoporosis says to avoid sustained, repeated or end-range bending of the spine. */
+    BENDING("Rounding my back", "cat-cow", "child", "fold", "seated-fold", "knees-to-chest", "boat"),
 }
 
 /** A small test every month. It shows whether the training works for what matters: getting older well. */
@@ -171,7 +173,7 @@ val TESTS = listOf(
     Test("getup", "no-hands-get-up", "Down to the floor and up", "Sit down on the floor and stand up again. Count every hand, forearm or knee that you lean on, on the way down and up. Have a chair near.",
         "Strength, balance and suppleness together. Fewer is better.", "", Test.Kind.CHOICE, lessIsBetter = true,
         options = listOf("No support", "1 support", "2 supports", "3 supports", "4 supports", "5 or more")),
-    Test("reach", "fold", "Reach for your toes", "Stand with straight legs and fold forward slowly. How far do your fingertips come?",
+    Test("reach", "fold", "Reach for your toes", "Stand with straight legs and fold forward slowly. How far do your fingertips come? Leave this one out if you have osteoporosis.",
         "Suppleness of your back and legs.", "", Test.Kind.CHOICE,
         options = listOf("Knees", "Shins", "Ankles", "Toes", "Floor")),
 )

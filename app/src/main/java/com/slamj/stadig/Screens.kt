@@ -70,7 +70,7 @@ fun Welcome(store: Store) {
                 Picture("tree", Modifier.fillMaxWidth().height(240.dp))
                 Text("Strength, balance and yoga without equipment, so that you stay able for life.", style = type.titleLarge)
                 Text("The app picks each session and remembers what you did. You only say how it felt. When something gets easy, it becomes a little harder.", style = type.bodyLarge)
-                Text("Talk to a doctor first if you have a heart condition, chest pain, dizzy spells, recent surgery, or if you fall often. Stop when something hurts sharply.", style = type.bodyLarge, color = muted)
+                Text("Talk to a doctor first if you have a heart condition, chest pain, dizzy spells, recent surgery, or if you fall often. With osteoporosis, turn on “Rounding my back” under “Leave out for now” in the settings. Stop when something hurts sharply.", style = type.bodyLarge, color = muted)
             }
             BigButton("Find my starting point") { at = 0 }
         } else {
@@ -104,7 +104,7 @@ fun Welcome(store: Store) {
 @Composable
 fun TodayScreen(store: Store, modifier: Modifier, open: (Page) -> Unit, check: () -> Unit) {
     val d = store.data; val today = today()
-    val yoga = yogaNext(d.log, today)
+    val yoga = yogaNext(d.log, today, d.goal)
     val plan = strengthToday(d, today); val short = shortStrength(d, today)
     val none = d.strength().filter { d.planned(it, today) == null }
     val half = d.log.lastOrNull()?.let { !it.finished && it.day == today && !it.yoga } == true && plan.isNotEmpty()
@@ -321,7 +321,7 @@ fun SettingsScreen(store: Store, back: () -> Unit) {
             Tile {
                 Text("Sessions a week", style = type.titleMedium)
                 Choice((2..6).toList(), d.goal, { "$it" }) { store.save(d.copy(goal = it)) }
-                Text("Two strength and two yoga sessions are a good aim.", color = muted)
+                Text("Two strength and two yoga sessions are a good aim. With two or three, strength comes first, because it needs two days a week.", color = muted)
             }
             Tile {
                 Text("Rounds of each strength exercise", style = type.titleMedium)

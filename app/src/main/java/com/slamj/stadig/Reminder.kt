@@ -9,7 +9,7 @@ class Reminder : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         val d = (c.applicationContext as StadigApp).store.data
         if (i.action == ASK && d.reminder >= 0 && remind(d, today())) {
-            val yoga = yogaNext(d.log, today())
+            val yoga = yogaNext(d.log, today(), d.goal)
             val note = notification(c, "reminder", "Reminder", if (yoga) "Time for some yoga?" else "Time for some strength and balance?")
                 .setContentText("Ten minutes count too.").setAutoCancel(true).build()
             c.getSystemService(NotificationManager::class.java).notify(2, note)

@@ -45,7 +45,7 @@ fun MoreSettings(store: Store) {
     }
     Tile {
         Text("Leave out for now", style = type.titleMedium)
-        Text("For a sore knee or wrist. You get an easier exercise instead, or a pose less, and your progress waits.", color = muted)
+        Text("For a sore knee or wrist, or weak bones (osteoporosis: rounding my back). You get an easier exercise instead, or a pose less, and your progress waits.", color = muted)
         Avoid.entries.forEach { a ->
             Row(verticalAlignment = Alignment.CenterVertically) { Text(a.label, Modifier.weight(1f)); Switch(a in d.avoid, { store.save(d.copy(avoid = if (it) d.avoid + a else d.avoid - a)) }) }
         }

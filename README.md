@@ -2,12 +2,12 @@
 
 An Android app for strength, balance, yoga and walking without equipment, to grow old without being held back by your body. Stadig is Swedish for steady. There is no account. It goes online only to look for updates, only if you turn that on, and only to GitHub.
 
-- **It picks the session.** Strength and yoga take turns, with a day between two strength days. You press Start.
+- **It picks the session.** Strength and yoga take turns, with a day between two strength days. With fewer than four sessions a week, strength comes first until it had two days. You press Start.
 - **It does the progression.** Eight ladders of exercises (legs, push, hips, upper back, core, balance, calves, getting up from the floor) and six yoga levels. After each exercise you say how it felt, and it says what you do next time.
 - **Moving pictures** of every exercise and pose.
 - **Warm-up and cool-down** around every strength session: seven gentle moves before, four stretches after. The ten-minute session has two moves.
 - **Ten minutes** when time is short: one round of what you did longest ago, or a thinned-out yoga level.
-- **Not this one**: swap, leave out or pause an exercise, or switch off kneeling, weight on your hands or deep knee bends. An easier one stands in and your progress waits.
+- **Not this one**: swap, leave out or pause an exercise, or switch off kneeling, weight on your hands, deep knee bends or rounding your back (for osteoporosis). An easier one stands in and your progress waits.
 - **Walking** with a timer, steps and a weekly goal.
 - **A resistance band**, if you have one: five pulling exercises for the upper back.
 - **A reminder**, one quiet message on days when a session is due.
@@ -23,7 +23,7 @@ An Android app for strength, balance, yoga and walking without equipment, to gro
 | Less than the target | the same; the second time in a row a bit less, or one step back |
 | It hurt | one step back |
 | At the top of a step, easy once or just right twice | the next exercise |
-| Two weeks away | 20% less |
+| Three weeks away | 20% less |
 | Six weeks away | one step back |
 
 The rules are in `Progress.kt`, the exercises in `Program.kt`.
@@ -73,4 +73,19 @@ Add a step or a ladder in `Program.kt` and a picture with the same id in `app/sr
 
 ## How far to trust it
 
-The exercises, starting amounts and rules follow common training practice, but were written by AI. No trainer or physiotherapist has checked them.
+The program was written by AI and checked by AI against the sources below, partly from summaries of them. No trainer or physiotherapist has checked it. The exact starting amounts, step sizes and the order of the ladders are common training practice, not something a study has shown.
+
+| What the app does | Why |
+| - | - |
+| Two strength days a week, all big muscle groups | [WHO](https://www.ncbi.nlm.nih.gov/books/NBK566048/), [ACSM 2026](https://acsm.org/resistance-training-guidelines-update-2026/) |
+| 2 rounds, 3 if you want, and "just right" stops before you have to | ACSM 2026: 2 to 3 sets for strength, and training to failure is not needed. Its 80% loads are out of reach without equipment. |
+| Balance in every strength session and in yoga from level 2 | WHO: balance and strength on 3 or more days a week for older adults. [Cochrane](https://pubmed.ncbi.nlm.nih.gov/30703272/): balance and functional exercise means 24% fewer falls. |
+| Slowly down, briskly up in the first squats | [Balachandran 2022](https://pmc.ncbi.nlm.nih.gov/articles/PMC9096601/): fast lifting helps daily function a little more. The certainty is low. |
+| 150 minutes of walking | WHO: 150 to 300 minutes of moderate activity |
+| Stretches of 30 seconds | [ACSM](https://www.acsm.org/blog-detail/acsm-certified-blog/2021/03/18/stretching-and-flexibility-guidelines-update): 10 to 30 seconds, 30 to 60 for older people |
+| Less after three weeks away | [Four weeks off](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11341597/) cost older adults measurable strength. Three weeks is a careful guess below that. |
+| Rounding your back can be switched off | [UK consensus on osteoporosis](https://pmc.ncbi.nlm.nih.gov/articles/PMC9304091/): avoid repeated or end-range bending of the spine |
+| Chest lifts leave the legs on the floor | A precaution. [Callaghan 1998](https://pubmed.ncbi.nlm.nih.gov/9442191/): of the back exercises tested, lifting the trunk loads the lower back most. [McGill](https://www.ideafit.com/the-painful-lumbar-spine): a superman on a gym ball loads it twice as much as a bird dog. |
+| Chair stands, ten seconds on one leg | [CDC](https://stacks.cdc.gov/view/cdc/157303/cdc_157303_DS1.pdf), [Araujo 2022](https://bjsm.bmj.com/content/56/17/975.info) |
+
+Two known limits: without a band there is no real pulling exercise, and calves and getting up take turns to keep sessions short, so each comes only every second strength day.

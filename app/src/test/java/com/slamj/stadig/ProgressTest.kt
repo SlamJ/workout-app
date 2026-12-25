@@ -62,8 +62,8 @@ class ProgressTest {
 
     @Test fun breaksLowerTheTarget() {
         val p = Place("squat", 15, day = 100)
-        assertEquals(15, afterBreak(legs, p, 113).target)
-        assertEquals(12, afterBreak(legs, p, 114).target)
+        assertEquals(15, afterBreak(legs, p, 120).target)
+        assertEquals(12, afterBreak(legs, p, 121).target)
         assertEquals("chair-squat", afterBreak(legs, p, 142).step)
         assertEquals(4, afterBreak(legs, Place("chair-squat", 4, day = 100), 150).target)
     }
@@ -77,6 +77,18 @@ class ProgressTest {
         assertTrue(yogaNext(listOf(s(9, false), s(9, true)), 10))
         assertFalse(yogaNext(listOf(s(9, false), s(10, true)), 11))
         assertFalse(yogaNext(listOf(s(10, true)), 10))
+    }
+
+    @Test fun strengthComesFirstInAShortWeek() { // day 4 is a Monday
+        assertTrue("a day of rest", yogaNext(listOf(s(4, false)), 5, 2))
+        assertFalse(yogaNext(listOf(s(4, false)), 6, 3)); assertTrue(yogaNext(listOf(s(4, false)), 6, 4))
+        assertTrue(yogaNext(listOf(s(4, false), s(6, false)), 8, 3))
+        assertFalse("a new week", yogaNext(listOf(s(4, false), s(6, false)), 11, 2))
+    }
+
+    @Test fun oneStrengthDayAWeekIsNoBreak() {
+        // Calves and getting up then come every 14 days.
+        assertEquals(12, afterBreak(legs, Place("squat", 12, day = 100), 114).target)
     }
 
     @Test fun anUnfinishedSessionGoesOn() {

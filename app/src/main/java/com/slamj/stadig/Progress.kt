@@ -59,9 +59,10 @@ fun Data.after(p: Planned, done: List<Int>, feel: Feel, today: Long): Pair<Place
     return Place(p.step.id, p.step.hi, 0, 0, today) to "Same again next time: ${p.step.amount(p.step.hi)}. ${l.steps[to].name} waits for you."
 }
 
-/** After a break you start a bit lower: from two weeks 20% less, from six weeks one step easier. */
+/** After a break you start a bit lower: from three weeks 20% less, from six weeks one step easier.
+ * Not sooner: strength lasts about that long, and with one strength day a week calves and getting up come only every 14 days. */
 fun afterBreak(l: Ladder, p: Place, today: Long): Place {
-    if (p.day == 0L || today - p.day < 14) return p
+    if (p.day == 0L || today - p.day < 21) return p
     val i = l.index(p.step)
     if (today - p.day >= 42 && i > 0) return start(l, i - 1).copy(day = p.day)
     val s = l.steps[i]
@@ -100,13 +101,18 @@ fun next(l: Ladder, p: Place, done: List<Int>, feel: Feel, today: Long): Pair<Pl
     return stay(t) to if (t > p.target) "Next time: ${s.amount(t)}." else "Same again next time: ${s.amount(t)}."
 }
 
-/** Strength and yoga take turns, and there is always a day between two strength days. */
-fun yogaNext(log: List<Session>, today: Long): Boolean {
+/**
+ * Strength and yoga take turns, and there is always a day between two strength days.
+ * With fewer than four sessions a week, strength comes first until it had its two days.
+ */
+fun yogaNext(log: List<Session>, today: Long, goal: Int = 4): Boolean {
     val last = log.lastOrNull() ?: return false
     val half = !last.finished && last.day == today
     if (half) return last.yoga
     val strength = log.lastOrNull { !it.yoga } ?: return false
-    return !last.yoga || today - strength.day < 2
+    if (today - strength.day < 2) return true
+    if (goal < 4 && log.count { !it.yoga && week(it.day) == week(today) } < 2) return false
+    return !last.yoga
 }
 
 /** Calves and getting up take turns. What you already did in an unfinished session today is left out. */
@@ -133,7 +139,7 @@ fun shortStrength(d: Data, today: Long): List<Planned> {
 fun warmUp(d: Data, short: Boolean) = WARM_UP.filter { d.allowed(it.id) }.take(if (short) 2 else WARM_UP.size)
 fun coolDown(d: Data, short: Boolean) = if (short) emptyList() else COOL_DOWN.filter { d.allowed(it.id) }
 const val WARM = 30
-const val STRETCH = 25
+const val STRETCH = 30
 fun rest(short: Boolean) = if (short) 30 else REST
 
 /** The poses of a level that are allowed. The short version keeps the beginning and the end and thins out the rest. */
