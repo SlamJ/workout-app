@@ -15,13 +15,44 @@ data class Check(val day: Long, val test: String, val value: Int)
 data class Walk(val day: Long, val minutes: Int, val steps: Int)
 
 data class Data(
-    val started: Boolean = false, val sets: Int = 2, val goal: Int = 4, val voice: Boolean = true,
+    val started: Boolean = false, val sets: Int = 2, val days: Set<Int> = daysFor(3), val voice: Boolean = true,
     val places: Map<String, Place> = emptyMap(), val log: List<Session> = emptyList(), val checks: List<Check> = emptyList(),
     val walks: List<Walk> = emptyList(), val walkGoal: Int = 150,
     /** Minutes after midnight, or -1 for no reminder. */
     val reminder: Int = -1,
     val band: Boolean = false, val avoid: Set<Avoid> = emptySet(), val paused: Set<String> = emptySet(),
-)
+) {
+    /** Sessions a week: one on each of the [days] you picked, 1 for Monday to 7 for Sunday. */
+    val goal get() = days.size
+}
+
+/** Days that leave room to rest between two strength days. */
+fun daysFor(n: Int): Set<Int> = when (n.coerceIn(1, 7)) { 1 -> setOf(1); 2 -> setOf(1, 4); 3 -> setOf(1, 3, 5); 4 -> setOf(1, 2, 4, 5); 5 -> setOf(1, 2, 3, 5, 6); 6 -> (1..6).toSet(); else -> (1..7).toSet() }
+
+/** 1 for Monday to 7 for Sunday. */
+fun weekday(day: Long) = Math.floorMod(day + 3, 7L).toInt() + 1
+
+/** The first training day from this day on. */
+fun trainingDay(days: Set<Int>, from: Long) = (from..from + 6).first { weekday(it) in days }
+
+/**
+ * How many days a week suit you: three to begin with, which is two strength days and one for yoga.
+ * After four full weeks it looks at what you really did. The week you began in was not a full one.
+ */
+fun suggestedDays(log: List<Session>, today: Long): Int {
+    val first = log.firstOrNull() ?: return 3
+    val weeks = (1..4).map { week(today) - it }
+    if (weeks.last() <= week(first.day)) return 3
+    val did = log.filter { week(it.day) in weeks }.distinctBy { it.day }.size
+    return if (did >= 12) 4 else if (did <= 8) 2 else 3
+}
+
+/** Whether a training day earlier this week passed without a session to make up for it. */
+fun behind(d: Data, today: Long): Boolean {
+    val first = d.log.firstOrNull()?.day ?: return false
+    val due = (maxOf(first, today - weekday(today) + 1) until today).count { weekday(it) in d.days }
+    return due > thisWeek(d.log, today)
+}
 
 fun start(l: Ladder, step: Int = 0) = Place(l.steps[step].id, l.steps[step].lo)
 fun Data.place(l: Ladder) = places[l.id] ?: start(l)
@@ -149,13 +180,8 @@ fun yogaPoses(d: Data, s: Step, hold: Int, short: Boolean): List<Pose> {
     return l
 }
 
-/** A reminder makes sense when you have not trained today, the week still needs it, and yesterday was free or time gets short. */
-fun remind(d: Data, today: Long): Boolean {
-    val missing = d.goal - thisWeek(d.log, today)
-    if (!d.started || missing <= 0 || d.log.any { it.day == today }) return false
-    val daysLeft = 7 - Math.floorMod(today + 3, 7L).toInt()
-    return d.log.none { it.day == today - 1 } || missing >= daysLeft
-}
+/** On the days you picked, unless you have already trained. */
+fun remind(d: Data, today: Long) = d.started && weekday(today) in d.days && d.log.none { it.day == today }
 
 fun walked(d: Data, week: Long) = d.walks.filter { week(it.day) == week }.sumOf { it.minutes }
 
@@ -188,7 +214,7 @@ fun yogaMinutes(poses: List<Pose>, hold: Int) = (poses.sumOf { (hold * it.times 
 const val REST = 60
 
 fun Data.toJson(): String = JSONObject().apply {
-    put("app", "stadig"); put("started", started); put("sets", sets); put("goal", goal); put("voice", voice)
+    put("app", "stadig"); put("started", started); put("sets", sets); put("goal", goal); put("days", JSONArray(days.sorted())); put("voice", voice)
     put("walkGoal", walkGoal); put("reminder", reminder); put("band", band); put("avoid", JSONArray(avoid.map { it.name })); put("paused", JSONArray(paused.toList()))
     put("walks", JSONArray(walks.map { JSONObject().put("day", it.day).put("minutes", it.minutes).put("steps", it.steps) }))
     put("places", JSONObject().also { o -> places.forEach { (k, p) -> o.put(k, JSONObject().put("step", p.step).put("target", p.target).put("tops", p.tops).put("misses", p.misses).put("day", p.day)) } })
@@ -204,13 +230,15 @@ private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
 
 private fun JSONArray?.words() = if (this == null) emptyList() else (0 until length()).map { getString(it) }
 
+private fun JSONArray?.numbers() = if (this == null) emptyList() else (0 until length()).map { getInt(it) }
+
 /** Throws when the text is not a copy made by this app. The opt values are newer than the first version, whose files do not have them. */
 fun readData(text: String): Data {
     val o = JSONObject(text)
     require(o.getString("app") == "stadig")
     val places = o.getJSONObject("places")
     return Data(
-        o.getBoolean("started"), o.getInt("sets").coerceIn(1, 4), o.getInt("goal").coerceIn(1, 7), o.getBoolean("voice"),
+        o.getBoolean("started"), o.getInt("sets").coerceIn(1, 4), o.optJSONArray("days").numbers().filter { it in 1..7 }.toSet().ifEmpty { daysFor(o.getInt("goal")) }, o.getBoolean("voice"),
         LADDERS.flatMap { l -> listOf(l.id to l, l.id + SWAP to l) }.filter { places.has(it.first) }.associate { (key, l) ->
             val p = places.getJSONObject(key); val step = p.getString("step")
             key to if (l.steps.none { it.id == step }) start(l) else Place(step, p.getInt("target").coerceAtLeast(1), p.getInt("tops"), p.getInt("misses"), p.getLong("day"))

@@ -10,8 +10,8 @@ import java.security.MessageDigest
 /** A version on GitHub. [number] is the last part of 1.0.x, [url] is where its APK is, [notes] what is new. */
 class Release(val number: Int, val url: String, val size: Long, val digest: String, val notes: String) { val name get() = "1.0.$number" }
 
-/** Reads the releases of this app. The repository is private, so it needs a key that may read it. */
-class GitHub(private val api: String, private val key: () -> String?) {
+/** Reads the releases of this app. They are public, so it needs no account and sends nothing about you. */
+class GitHub(private val api: String) {
     /** The newest version, or null when there is none with an APK. */
     fun newest(): Release? {
         val r = JSONObject(open("$api/repos/SlamJ/workout-app/releases/latest", "application/vnd.github+json").use { String(it.readNBytes(4_000_000)) })
@@ -34,35 +34,22 @@ class GitHub(private val api: String, private val key: () -> String?) {
         if (!whole) throw WebError("The new version didn't arrive in one piece.")
     }
 
-    /** Follows redirects by hand: the files are on another server, which must never see the key. */
+    /** Android follows redirects by itself, but never from https to http. */
     private fun open(address: String, accept: String): InputStream {
-        val home = URL(api); var url = URL(address)
-        repeat(5) {
-            if (url.protocol != home.protocol) throw WebError("GitHub sent an unsafe address.")
-            val c = url.openConnection() as HttpURLConnection
-            c.instanceFollowRedirects = false; c.connectTimeout = 15_000; c.readTimeout = 30_000
-            c.setRequestProperty("Accept", accept); c.setRequestProperty("User-Agent", "stadig-app/1.0")
-            if (url.authority == home.authority) c.setRequestProperty("Authorization", "Bearer ${key().orEmpty()}")
-            val code = c.responseCode; val next = c.getHeaderField("Location")
-            if (code == 200) return c.inputStream
-            c.disconnect()
-            when {
-                code in 300..399 && next != null -> url = URL(url, next)
-                code == 401 -> throw WebError("GitHub doesn't accept the key. It may have run out. Make a new one.", code)
-                code == 403 || code == 404 -> throw WebError("The key can't see the releases. It needs workout-app under repository access, and Contents set to read-only.", code)
-                else -> throw WebError("GitHub doesn't answer right now. Try again later.", code)
-            }
-        }
-        throw WebError("GitHub doesn't answer right now. Try again later.")
+        val url = URL(address)
+        if (url.protocol != URL(api).protocol) throw WebError("The new version came from the wrong place.")
+        val c = url.openConnection() as HttpURLConnection
+        c.connectTimeout = 15_000; c.readTimeout = 30_000
+        c.setRequestProperty("Accept", accept); c.setRequestProperty("User-Agent", "stadig-app/1.0")
+        if (c.responseCode == 200) return c.inputStream
+        c.disconnect()
+        throw WebError("Can't look for updates right now. Try again later.")
     }
 
-    companion object {
-        private val VERSION = Regex("v?1\\.0\\.(\\d{1,8})"); private val KEY = Regex("(github_pat_|ghp_)[A-Za-z0-9_]{20,250}")
-        private const val BIGGEST = 200_000_000L
-        fun isKey(s: String) = KEY.matches(s)
-        /** Whether it was the key that was refused, and not the connection. */
-        fun refused(e: Exception) = e is WebError && e.code in listOf(401, 403, 404)
+    private companion object {
+        val VERSION = Regex("v?1\\.0\\.(\\d{1,8})")
+        const val BIGGEST = 200_000_000L
     }
 }
 
-class WebError(message: String, val code: Int = 0) : java.io.IOException(message)
+class WebError(message: String) : java.io.IOException(message)

@@ -9,7 +9,10 @@
     <!-- For the reminder and the time of a walk on the lock screen. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Only for its own updates from GitHub, and only when you agree to one. Android asks as well. -->
+    <!-- To remind at the minute you picked. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- Only for its own updates from GitHub, and only when you press Update. -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <application

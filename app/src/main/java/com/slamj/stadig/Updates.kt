@@ -13,33 +13,38 @@ import kotlinx.coroutines.sync.withLock
 import org.json.JSONException
 import java.io.File
 import java.io.IOException
+import java.security.KeyStore
 
-/** FOUND: there is a new version, and nothing of it is on the phone until you say so. */
-enum class UpdateStep { OFF, IDLE, CHECKING, FOUND, DOWNLOADING, INSTALLING }
+enum class UpdateStep { IDLE, CHECKING, FOUND, DOWNLOADING, INSTALLING }
 /** [found] is the new version. [checked]: GitHub has answered since the app started. */
-data class Update(val step: UpdateStep = UpdateStep.OFF, val found: Release? = null, val problem: String? = null, val keyRefused: Boolean = false, val checked: Boolean = false)
+data class Update(val step: UpdateStep = UpdateStep.IDLE, val found: Release? = null, val problem: String? = null, val checked: Boolean = false)
 
-/** Looks for new versions on GitHub. Only when you agree does it fetch one and hand it to Android, which asks once more. Without a key it never goes to GitHub. */
+/** Looks for new versions on GitHub. Only when you press Update does it fetch one and hand it to Android. Switched off, it goes to GitHub only when you press Check now. */
 class Updates(private val app: StadigApp, private val scope: CoroutineScope) {
     var now by mutableStateOf(Update()); private set
     private val kept = app.getSharedPreferences("updates", Context.MODE_PRIVATE)
-    /** Encrypted. */
-    private var key: String?
-        get() = kept.getString("key", null)
-        set(v) = kept.edit().putString("key", v).apply()
+    /** Whether the app looks for new versions when you open it. */
+    var auto by mutableStateOf(kept.getBoolean("auto", true)); private set
+    /** The popup was answered. */
+    var asked by mutableStateOf(false)
     private val gate = Mutex()
     private val apk = File(app.cacheDir, "update.apk")
-    private val github = GitHub(BuildConfig.UPDATE_API) { key?.let(Secret::open) }
+    private val github = GitHub(BuildConfig.UPDATE_API)
     private var lookedAt: Long? = null
     private var session = -1
     // Changed by the activity, on the main thread.
     private var visible = false
 
     /** Nothing is kept from the last time: a download is small. */
-    private val ready = scope.launch(Dispatchers.IO) { apk.delete(); if (key != null) now = Update(UpdateStep.IDLE) }
+    private val ready = scope.launch(Dispatchers.IO) {
+        apk.delete()
+        // Older versions kept a key for GitHub.
+        if (kept.contains("key")) { kept.edit().remove("key").apply(); runCatching { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry("stadig") } }
+    }
 
-    fun shown() { visible = true; scope.launch { look(false) } }
+    fun shown() { visible = true; if (auto) scope.launch { look(false) } }
     fun hidden() { visible = false }
+    fun automatic(on: Boolean) { auto = on; kept.edit().putBoolean("auto", on).apply(); if (on) scope.launch { look(false) } }
     fun check() = scope.launch { look(true) }
 
     /** [asked]: you pressed the button. Otherwise it looks at most every few hours, and says nothing when there is no connection. */
@@ -55,32 +60,20 @@ class Updates(private val app: StadigApp, private val scope: CoroutineScope) {
                 if (r == null || r.number <= BuildConfig.VERSION_CODE) Update(UpdateStep.IDLE, checked = true) else Update(UpdateStep.FOUND, r, checked = true)
             } catch (e: Exception) {
                 if (e !is IOException && e !is JSONException) { now = before; throw e }
-                val refused = GitHub.refused(e)
-                before.copy(problem = if (e is WebError && (asked || refused)) e.message else if (asked) "Can't reach GitHub. Try again later." else null, keyRefused = refused)
+                before.copy(step = if (before.found != null) UpdateStep.FOUND else UpdateStep.IDLE, problem = if (!asked) null else if (e is WebError) e.message else "Can't look for updates right now. Is the phone online?")
             }
         }
     }
 
-    /** Tries the key before it keeps it. */
-    fun turnOn(text: String, said: (String?) -> Unit) = scope.launch {
-        val key = text.trim()
-        if (!GitHub.isKey(key)) { said("This doesn't look like a GitHub key. It starts with github_pat_."); return@launch }
-        val wrong = withContext(Dispatchers.IO) { try { GitHub(BuildConfig.UPDATE_API) { key }.newest(); null } catch (e: Exception) { if (GitHub.refused(e)) e.message else if (e is IOException || e is JSONException) null else throw e } }
-        if (wrong != null) { said(wrong); return@launch }
-        gate.withLock { withContext(Dispatchers.IO) { this@Updates.key = Secret.lock(key) }; now = Update(UpdateStep.IDLE) }
-        said(null); look(true)
-    }
-    fun turnOff() = scope.launch { gate.withLock { withContext(Dispatchers.IO) { key = null; apk.delete() }; now = Update() } }
-
-    /** You agreed to this version. Fetches it, checks it and hands it to Android. */
+    /** Fetches this version, checks it and hands it to Android. */
     fun install(r: Release) = scope.launch { gate.withLock { withContext(Dispatchers.IO) {
         val before = now.copy(problem = null)
         if (before.step != UpdateStep.FOUND || before.found !== r) return@withContext
         try {
             now = before.copy(step = UpdateStep.DOWNLOADING)
             github.fetch(r, apk)
-            if (versionOf(apk) != r.number) { apk.delete(); throw WebError("The new version isn't what GitHub says it is. It was not installed.") }
-        } catch (e: IOException) { now = before.copy(problem = if (e is WebError) e.message else "The download didn't work. Try again later.", keyRefused = GitHub.refused(e)); return@withContext }
+            if (versionOf(apk) != r.number) { apk.delete(); throw WebError("The new version isn't right. It was not installed.") }
+        } catch (e: IOException) { now = before.copy(problem = if (e is WebError) e.message else "The download didn't work. Try again later."); return@withContext }
         now = before.copy(step = UpdateStep.INSTALLING)
         val installer = app.packageManager.packageInstaller
         try {
@@ -88,8 +81,8 @@ class Updates(private val app: StadigApp, private val scope: CoroutineScope) {
             installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
             session = installer.createSession(PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
                 setAppPackageName(app.packageName); setSize(apk.length())
-                // Never without a question from Android itself.
-                setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED)
+                // You have pressed Update, so one more question is not needed. Android can still decide to ask.
+                setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
             })
             installer.openSession(session).use { s ->
                 s.openWrite("app", 0, apk.length()).use { out -> apk.inputStream().use { it.copyTo(out) }; s.fsync(out) }
@@ -121,7 +114,7 @@ class Updates(private val app: StadigApp, private val scope: CoroutineScope) {
     /** The version inside an APK of this app, or 0. Android checks the signature when it installs. */
     private fun versionOf(f: File) = if (!f.exists()) 0 else app.packageManager.getPackageArchiveInfo(f.path, 0)?.takeIf { it.packageName == app.packageName }?.longVersionCode?.toInt() ?: 0
 
-    private companion object { const val EVERY = 6 * 3600_000L }
+    private companion object { const val EVERY = 6 * 3600_000L; }
 }
 
 class InstallResult : BroadcastReceiver() {

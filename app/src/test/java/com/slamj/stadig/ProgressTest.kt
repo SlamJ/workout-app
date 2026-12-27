@@ -100,7 +100,7 @@ class ProgressTest {
 
     @Test fun readsFilesOfTheFirstVersion() {
         val old = """{"app":"stadig","started":true,"sets":2,"goal":4,"voice":true,"places":{"legs":{"step":"squat","target":12,"tops":1,"misses":0,"day":99}},"log":[],"checks":[]}"""
-        assertEquals(Data(started = true, places = mapOf("legs" to Place("squat", 12, 1, 0, 99))), readData(old))
+        assertEquals(Data(started = true, days = setOf(1, 2, 4, 5), places = mapOf("legs" to Place("squat", 12, 1, 0, 99))), readData(old))
     }
 
     @Test fun avoidNamesRealExercises() {
@@ -140,13 +140,30 @@ class ProgressTest {
         assertTrue(shortStrength(Data(log = log), 101).map { it.ladder.id }.containsAll(listOf("back", "core", "balance", "calves", "floor")))
     }
 
-    @Test fun remindsOnlyWhenItHelps() {
-        val d = Data(started = true, goal = 2) // day 4 is a Monday, day 10 a Sunday
-        assertTrue(remind(d, 6)); assertFalse(remind(d.copy(started = false), 6))
+    @Test fun remindsOnYourDays() {
+        val d = Data(started = true, days = setOf(1, 3, 5)) // day 4 is a Monday
+        assertEquals(listOf(4L, 6L, 8L), (4L..10L).filter { remind(d, it) })
+        assertFalse(remind(d.copy(started = false), 6))
         assertFalse("done today", remind(d.copy(log = listOf(s(6, false))), 6))
-        assertFalse("yesterday, plenty of time", remind(d.copy(log = listOf(s(5, false))), 6))
-        assertTrue("yesterday, but the week ends", remind(d.copy(log = listOf(s(9, false))), 10))
-        assertFalse("goal reached", remind(d.copy(log = listOf(s(4, false), s(5, true))), 8))
+        assertTrue("yesterday does not matter", remind(d.copy(log = listOf(s(5, false))), 6))
+        assertEquals(6, trainingDay(d.days, 5)); assertEquals(6, trainingDay(d.days, 6)); assertEquals(11, trainingDay(d.days, 9)); assertEquals(11, trainingDay(setOf(1), 5))
+        for (n in 1..7) assertEquals(n, daysFor(n).size)
+    }
+
+    @Test fun suggestsWhatYouKeepUp() {
+        fun weeks(vararg n: Int) = n.flatMapIndexed { w, k -> (0 until k).map { s(4L + 7 * w + it, false) } }
+        val after = 4L + 7 * 5 // the first week is not counted
+        assertEquals(3, suggestedDays(emptyList(), 4)); assertEquals("too early", 3, suggestedDays(weeks(3, 3, 3, 3), 4L + 7 * 4))
+        assertEquals(4, suggestedDays(weeks(1, 3, 3, 3, 3), after)); assertEquals(3, suggestedDays(weeks(3, 3, 2, 3, 2), after))
+        assertEquals(2, suggestedDays(weeks(3, 2, 2, 2, 2), after)); assertEquals("a long break", 2, suggestedDays(weeks(4), after))
+    }
+
+    @Test fun noticesAMissedDay() {
+        val d = Data(days = setOf(1, 3, 5))
+        assertFalse(behind(d, 9)); assertFalse("began on Friday", behind(d.copy(log = listOf(s(8, false))), 9))
+        val old = s(1, false)
+        assertFalse(behind(d.copy(log = listOf(old)), 4)); assertTrue(behind(d.copy(log = listOf(old)), 5))
+        assertFalse("caught up", behind(d.copy(log = listOf(old, s(5, false))), 6))
     }
 
     @Test fun addsUpSteps() {
@@ -162,7 +179,7 @@ class ProgressTest {
     }
 
     @Test fun savesAndReads() {
-        val d = Data(true, 3, 5, false, mapOf("legs" to Place("squat", 12, 1, 0, 99)), listOf(Session(7, 99, false, true, listOf(Entry("legs", "squat", 11, listOf(11, 12), Feel.EASY)))), listOf(Check(99, "leg", 31)), listOf(Walk(99, 30, 3000)), 90, 480, true, setOf(Avoid.KNEELING), setOf("squat"))
+        val d = Data(true, 3, setOf(2, 6, 7), false, mapOf("legs" to Place("squat", 12, 1, 0, 99)), listOf(Session(7, 99, false, true, listOf(Entry("legs", "squat", 11, listOf(11, 12), Feel.EASY)))), listOf(Check(99, "leg", 31)), listOf(Walk(99, 30, 3000)), 90, 480, true, setOf(Avoid.KNEELING), setOf("squat"))
         assertEquals(d, readData(d.toJson()))
         assertThrows(Exception::class.java) { readData("{}") }
     }

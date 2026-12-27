@@ -78,9 +78,9 @@ class WalkService : Service(), SensorEventListener {
     override fun onDestroy() { sensors.unregisterListener(this); walker.service = null }
 }
 
-/** A quiet notification that opens the app. */
-fun notification(c: Context, channel: String, name: String, title: String): Notification.Builder {
-    c.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(channel, name, NotificationManager.IMPORTANCE_LOW))
+/** A notification that opens the app. It is quiet unless [importance] says otherwise. */
+fun notification(c: Context, channel: String, name: String, title: String, importance: Int = NotificationManager.IMPORTANCE_LOW): Notification.Builder {
+    c.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(channel, name, importance))
     val open = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
     return Notification.Builder(c, channel).setSmallIcon(R.drawable.ic_foreground).setContentTitle(title).setContentIntent(open).setColor(0xFF2F5D50.toInt())
 }

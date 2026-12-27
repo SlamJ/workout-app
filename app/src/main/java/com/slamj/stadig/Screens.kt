@@ -63,6 +63,7 @@ fun Welcome(store: Store) {
     var at by remember { mutableIntStateOf(-1) }
     var places by remember { mutableStateOf(emptyMap<String, Place>()) }
     BackHandler(at >= 0) { at-- }
+    if (at == ask.size) { FirstPlan(store, places); return }
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp), Arrangement.spacedBy(14.dp)) {
         if (at < 0) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(14.dp)) {
@@ -77,9 +78,9 @@ fun Welcome(store: Store) {
             val l = ask[at]
             fun pick(i: Int) {
                 places = places + (l.id to start(l, i))
-                if (at < ask.lastIndex) at++ else store.save(store.data.copy(started = true, places = places))
+                at++
             }
-            LinearProgressIndicator({ (at + 1f) / ask.size }, Modifier.fillMaxWidth())
+            LinearProgressIndicator({ (at + 1f) / (ask.size + 1) }, Modifier.fillMaxWidth())
             Text(l.name, style = type.headlineMedium, fontWeight = FontWeight.Bold)
             Text("Which is the hardest you can do well today? If you are not sure, take the easier one.", style = type.bodyLarge)
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -111,29 +112,37 @@ fun TodayScreen(store: Store, modifier: Modifier, open: (Page) -> Unit, check: (
     val did = d.log.any { it.day == today && it.finished }
     val y = afterBreak(YOGA, d.place(YOGA), today); val level = YOGA.steps[YOGA.index(y.step)]
     val poses = yogaPoses(d, level, y.target, false)
+    val missed = !did && behind(d, today)
+    // Before the very first session every day is a good day.
+    val rest = !did && !half && !missed && d.log.isNotEmpty() && weekday(today) !in d.days
+    val next = trainingDay(d.days, today + 1); val nextDay = if (next == today + 1) "tomorrow" else dayName(weekday(next))
     val strength = { open(Page.Strength(plan, if (half) d.log.last().id else System.currentTimeMillis(), false)) }
 
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (did) "Done for today" else "Today", Modifier.weight(1f), style = type.headlineLarge, fontWeight = FontWeight.Bold)
+            Text(if (did) "Done for today" else if (rest) "Rest day" else "Today", Modifier.weight(1f), style = type.headlineLarge, fontWeight = FontWeight.Bold)
             IconButton({ open(Page.Settings) }) { Icon(Icons.Rounded.Settings, "Settings") }
         }
         val updates = (LocalContext.current.applicationContext as StadigApp).updates
+        UpdatePopup(updates)
         if (updates.now.found != null) Tile { UpdateButton(updates) }
-        Tile {
+        Tile(onClick = { open(Page.Settings) }) {
             val n = thisWeek(d.log, today); val row = weeksInARow(d.log, d.goal, today)
             Text("This week: $n of ${d.goal} sessions", style = type.titleMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 repeat(maxOf(d.goal, n)) { Box(Modifier.weight(1f).height(10.dp).clip(CircleShape).background(if (it < n) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)) }
             }
             if (row > 0) Text(if (row == 1) "Goal reached 1 week in a row" else "Goal reached $row weeks in a row", color = muted)
+            Text("Your days: ${dayNames(d.days)}", color = muted)
+            if (suggestedDays(d.log, today) > d.goal) Text("You are doing well. One more day a week would suit you now. Tap to change your days.", color = MaterialTheme.colorScheme.primary)
         }
         WalkTile(store)
-        if (did) Text("Rest is when you get stronger. This is what comes next:", style = type.bodyLarge)
+        if (did || rest) Text("Rest is when you get stronger. This is what comes next, $nextDay:", style = type.bodyLarge)
+        else if (missed) Text("You missed a day this week. Today is a good day to catch up.", style = type.bodyLarge)
         if (yoga) Tile {
             Text("Yoga", style = type.headlineSmall, fontWeight = FontWeight.Bold)
             Text("Level ${YOGA.index(y.step) + 1}: ${level.name}, about ${yogaMinutes(poses, y.target)} minutes", style = type.bodyLarge)
-            BigButton(if (did) "Do it today anyway" else "Start") { open(Page.Yoga(false)) }
+            BigButton(if (did || rest) "Do it today anyway" else "Start") { open(Page.Yoga(false)) }
             if (yogaMinutes(poses, y.target) > SHORT) ShortButton { open(Page.Yoga(true)) }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(poses) { Column(Modifier.width(110.dp)) { Picture(it.id, Modifier.size(110.dp, 90.dp), moving = false); Text(it.name, style = type.bodyMedium) } }
@@ -141,7 +150,7 @@ fun TodayScreen(store: Store, modifier: Modifier, open: (Page) -> Unit, check: (
         } else Tile {
             Text("Strength and balance", style = type.headlineSmall, fontWeight = FontWeight.Bold)
             Text("${plan.size} ${if (plan.size == 1) "exercise" else "exercises"}, about ${strengthMinutes(plan, d.sets, false)} minutes", style = type.bodyLarge)
-            BigButton(if (half) "Continue" else if (did) "Do it today anyway" else "Start", enabled = plan.isNotEmpty(), onClick = strength)
+            BigButton(if (half) "Continue" else if (did || rest) "Do it today anyway" else "Start", enabled = plan.isNotEmpty(), onClick = strength)
             if (!half && short.isNotEmpty()) ShortButton { open(Page.Strength(short, System.currentTimeMillis(), true)) }
             Around("Warm-up", warmUp(d, false), WARM)
             plan.forEach { p ->
@@ -318,11 +327,7 @@ fun SettingsScreen(store: Store, back: () -> Unit) {
     }
     SubPage("Settings", back) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(14.dp)) {
-            Tile {
-                Text("Sessions a week", style = type.titleMedium)
-                Choice((2..6).toList(), d.goal, { "$it" }) { store.save(d.copy(goal = it)) }
-                Text("Two strength and two yoga sessions are a good aim. With two or three, strength comes first, because it needs two days a week.", color = muted)
-            }
+            PlanSettings(store)
             Tile {
                 Text("Rounds of each strength exercise", style = type.titleMedium)
                 Choice((1..3).toList(), d.sets, { "$it" }) { store.save(d.copy(sets = it)) }

@@ -1,7 +1,8 @@
 # Stadig
 
-An Android app for strength, balance, yoga and walking without equipment, to grow old without being held back by your body. Stadig is Swedish for steady. There is no account. It goes online only to look for updates, only if you turn that on, and only to GitHub.
+An Android app for strength, balance, yoga and walking without equipment, to grow old without being held back by your body. Stadig is Swedish for steady. There is no account. It goes online only to look for updates, only to GitHub, and you can turn that off.
 
+- **You pick the days**, such as Monday, Wednesday and Friday. The app suggests how many: three to begin with, then two to four, depending on what you kept up over the last four weeks.
 - **It picks the session.** Strength and yoga take turns, with a day between two strength days. With fewer than four sessions a week, strength comes first until it had two days. You press Start.
 - **It does the progression.** Eight ladders of exercises (legs, push, hips, upper back, core, balance, calves, getting up from the floor) and six yoga levels. After each exercise you say how it felt, and it says what you do next time.
 - **Moving pictures** of every exercise and pose.
@@ -10,7 +11,7 @@ An Android app for strength, balance, yoga and walking without equipment, to gro
 - **Not this one**: swap, leave out or pause an exercise, or switch off kneeling, weight on your hands, deep knee bends or rounding your back (for osteoporosis). An easier one stands in and your progress waits.
 - **Walking** with a timer, steps and a weekly goal.
 - **A resistance band**, if you have one: five pulling exercises for the upper back.
-- **A reminder**, one quiet message on days when a session is due.
+- **A reminder** on your days, at a time you pick, unless you have already trained.
 - **Monthly check**: chair stands, one-leg stand, getting up from the floor, reaching for your toes. This shows whether it works.
 
 ## How you move up
@@ -31,14 +32,17 @@ The rules are in `Progress.kt`, the exercises in `Program.kt`.
 ## Battery
 
 - A walk keeps only the moment it began. Steps come from the phone's own low-power step counter, in batches of up to five minutes, and only during a walk. There is no GPS and no wake lock. A forgotten walk stops counting after four hours.
-- The reminder wakes the phone once a day, for a moment. Without a reminder or a walk, nothing runs in the background.
+- The reminder wakes the phone only on your days, for a moment.
+- Without a reminder or a walk, nothing runs in the background. It looks for updates only while it is open.
 - In a session the screen stays on, but not when nothing has happened for ten minutes.
 
 ## Install
 
 Download `stadig.apk` from the newest release on GitHub and open it. It needs Android 13 or newer.
 
-The app can tell you about new versions and install them: Settings, Updates, Turn on. The repository is private, so this needs a fine-grained GitHub key that can read the Contents of this repository and nothing else; the app opens the form for it. It shows what is new and asks. Nothing is downloaded before you agree, and Android asks once more before it installs.
+When you open the app and there is a new version, a popup says so. Tap Update. You can turn this off under Settings.
+
+Android installs an update from inside an app only if that app has "Install unknown apps" switched on. The switch is separate for each app: on for Stadig, it stays off for the browser and everything else, and Stadig only accepts its own updates.
 
 ## Build
 
@@ -79,6 +83,7 @@ The program was written by AI and checked by AI against the sources below, partl
 | - | - |
 | Two strength days a week, all big muscle groups | [WHO](https://www.ncbi.nlm.nih.gov/books/NBK566048/), [ACSM 2026](https://acsm.org/resistance-training-guidelines-update-2026/) |
 | 2 rounds, 3 if you want, and "just right" stops before you have to | ACSM 2026: 2 to 3 sets for strength, and training to failure is not needed. Its 80% loads are out of reach without equipment. |
+| Three days a week to begin with | Two strength days and one yoga day meet the advice above and below. When to suggest more or fewer is our own rule of thumb. |
 | Balance in every strength session and in yoga from level 2 | WHO: balance and strength on 3 or more days a week for older adults. [Cochrane](https://pubmed.ncbi.nlm.nih.gov/30703272/): balance and functional exercise means 24% fewer falls. |
 | Slowly down, briskly up in the first squats | [Balachandran 2022](https://pmc.ncbi.nlm.nih.gov/articles/PMC9096601/): fast lifting helps daily function a little more. The certainty is low. |
 | 150 minutes of walking | WHO: 150 to 300 minutes of moderate activity |
@@ -89,3 +94,7 @@ The program was written by AI and checked by AI against the sources below, partl
 | Chair stands, ten seconds on one leg | [CDC](https://stacks.cdc.gov/view/cdc/157303/cdc_157303_DS1.pdf), [Araujo 2022](https://bjsm.bmj.com/content/56/17/975.info) |
 
 Two known limits: without a band there is no real pulling exercise, and calves and getting up take turns to keep sessions short, so each comes only every second strength day.
+
+## Contributions
+
+This is a family app. The code is public so that the app can fetch its updates without a key. Issues and pull requests are turned off.
