@@ -201,6 +201,9 @@ class Figure(val frames: List<Frame>) {
     val pingpong = frames[0].n("pingpong", 0f) > 0
     val end = frames[0].n("end", 0f) > 0
 
+    /** The one picture that shows it best: the first full position after the start. */
+    val still = frames.drop(1).firstOrNull { it.n("flow", 0f) == 0f } ?: frames[0]
+
     /** The picture at [ms] of a film that goes round for ever. */
     fun at(ms: Long): Frame {
         if (frames.size == 1) return frames[0]
@@ -239,7 +242,7 @@ fun Picture(id: String, modifier: Modifier = Modifier, moving: Boolean = true, m
     if (moving && fig.frames.size > 1) LaunchedEffect(id) { val t0 = withFrameMillis { it }; while (true) withFrameMillis { ms = it - t0 } }
     Box(modifier.clip(RoundedCornerShape(16.dp)).background(Color(0xFFFBF8F2)).padding(8.dp)) {
         Canvas(Modifier.fillMaxSize()) {
-            val frame = if (moving) fig.at(ms) else fig.frames.getOrElse(1) { fig.frames[0] }
+            val frame = if (moving) fig.at(ms) else fig.still
             val b = fig.box; val lying = frame.view == "top"
             val k = min(size.width / (b.r - b.l + 6), size.height / (max(b.t - b.b, 45f) + 5))
             val ox = size.width / 2 - (b.l + b.r) / 2 * k

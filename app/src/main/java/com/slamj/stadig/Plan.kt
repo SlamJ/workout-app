@@ -16,6 +16,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -42,6 +43,8 @@ fun dayNames(days: Set<Int>): String {
 /** Seven buttons, one per day. At least one day stays on. */
 @Composable
 private fun DayPicker(days: Set<Int>, pick: (Set<Int>) -> Unit) {
+    // Seven buttons in a row leave no room for larger letters. The names are written out below.
+    val size = with(LocalDensity.current) { minOf(type.titleMedium.fontSize.toPx(), 19.dp.toPx()).toSp() }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
         (1..7).forEach { i ->
             val on = i in days
@@ -49,7 +52,7 @@ private fun DayPicker(days: Set<Int>, pick: (Set<Int>) -> Unit) {
                 .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
                 .toggleable(on, role = Role.Checkbox) { val new = if (on) days - i else days + i; if (new.isNotEmpty()) pick(new) }
                 .semantics { contentDescription = dayName(i) }, Alignment.Center) {
-                Text(dayName(i).take(2), Modifier.clearAndSetSemantics {}, style = type.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+                Text(dayName(i).take(2), Modifier.clearAndSetSemantics {}, style = type.titleMedium, fontSize = size, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
                     color = if (on) MaterialTheme.colorScheme.onPrimary else muted)
             }
         }

@@ -5,6 +5,7 @@ import android.media.ToneGenerator
 import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -14,10 +15,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -84,6 +90,29 @@ class Timed(val id: String, val name: String, val how: String, val seconds: Int,
 fun sides(id: String, name: String, how: String, seconds: Int, both: Boolean) =
     if (both) listOf(Timed(id, name, how, seconds, 1), Timed(id, name, how, seconds, 2)) else listOf(Timed(id, name, how, seconds))
 
+/**
+ * A picture with words under it and the [buttons] always in sight below. The picture takes the room that is left,
+ * but with large letters it keeps its size and the words scroll.
+ */
+@Composable
+fun ColumnScope.Stage(id: String, mirror: Boolean = false, key: Any = id, words: @Composable ColumnScope.() -> Unit, buttons: @Composable ColumnScope.() -> Unit) {
+    val scroll = key(key) { rememberScrollState() }
+    BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+        val room = constraints.maxHeight
+        Layout({
+            Picture(id, mirror = mirror)
+            Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally, words)
+        }, Modifier.fillMaxWidth().verticalScroll(scroll)) { (picture, text), c ->
+            val t = text.measure(c.copy(minHeight = 0)); val gap = 10.dp.roundToPx()
+            val p = picture.measure(Constraints.fixed(c.maxWidth, maxOf(room - t.height - gap, minOf(220.dp.roundToPx(), room * 6 / 10))))
+            layout(c.maxWidth, p.height + gap + t.height) { p.place(0, 0); t.place(0, p.height + gap) }
+        }
+        // Shows that there is more to read.
+        if (scroll.canScrollForward) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(36.dp).background(Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.background))))
+    }
+    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally, buttons)
+}
+
 /** Plays timed pictures one after the other. [stop] gets the seconds held when you end a hold early. */
 @Composable
 fun Player(items: List<Timed>, sound: Sound, stop: ((Int) -> Unit)? = null, skip: String = "", skipAll: (() -> Unit)? = null, done: () -> Unit) {
@@ -98,19 +127,26 @@ fun Player(items: List<Timed>, sound: Sound, stop: ((Int) -> Unit)? = null, skip
 
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
         LinearProgressIndicator({ (at + if (ready) 0f else 1 - left / x.seconds) / items.size }, Modifier.fillMaxWidth())
-        Picture(x.id, Modifier.fillMaxWidth().weight(1f), mirror = x.side == 2)
-        Text(x.name, style = type.headlineMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        if (x.side > 0) Text(x.sideName, style = type.titleLarge, color = MaterialTheme.colorScheme.tertiary)
-        Text(x.how, style = type.bodyLarge, textAlign = TextAlign.Center)
-        Text(if (ready) "Get ready" else if (figure(x.id).let { it.frames.size > 1 && !it.end }) "Keep moving" else "Hold and breathe", color = muted)
-        Text("${ceil(left).toInt()}", fontSize = 64.sp, fontWeight = FontWeight.Bold, color = if (ready) muted else MaterialTheme.colorScheme.primary)
-        if (stop != null) BigButton("Stop here", enabled = !ready) { stop((x.seconds - left).toInt()) }
-        else Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            FilledTonalIconButton({ go(at - 1) }, Modifier.size(64.dp), at > 0) { Icon(Icons.Rounded.SkipPrevious, "Previous") }
-            FilledIconButton({ paused = !paused }, Modifier.size(64.dp)) { Icon(if (paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, if (paused) "Go on" else "Pause") }
-            FilledTonalIconButton({ go(at + 1) }, Modifier.size(64.dp)) { Icon(Icons.Rounded.SkipNext, "Next") }
+        Stage(x.id, x.side == 2, at, {
+            Text(x.name, style = type.headlineMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            if (x.side > 0) Text(x.sideName, style = type.titleLarge, color = MaterialTheme.colorScheme.tertiary)
+            Text(x.how, style = type.bodyLarge, textAlign = TextAlign.Center)
+        }) {
+            val say = if (ready) "Get ready" else if (figure(x.id).let { it.frames.size > 1 && !it.end }) "Keep moving" else "Hold and breathe"
+            val big = LocalDensity.current.fontScale > 1.4f
+            if (!big) Text(say, color = muted)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${ceil(left).toInt()}", fontSize = if (big) 40.sp else 64.sp, fontWeight = FontWeight.Bold, color = if (ready) muted else MaterialTheme.colorScheme.primary)
+                if (big) Text(say, Modifier.padding(start = 14.dp), color = muted)
+            }
+            if (stop != null) BigButton("Stop here", enabled = !ready) { stop((x.seconds - left).toInt()) }
+            else Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                FilledTonalIconButton({ go(at - 1) }, Modifier.size(64.dp), at > 0) { Icon(Icons.Rounded.SkipPrevious, "Previous") }
+                FilledIconButton({ paused = !paused }, Modifier.size(64.dp)) { Icon(if (paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, if (paused) "Go on" else "Pause") }
+                FilledTonalIconButton({ go(at + 1) }, Modifier.size(64.dp)) { Icon(Icons.Rounded.SkipNext, "Next") }
+            }
+            if (skipAll != null) TextButton(skipAll) { Text(skip) }
         }
-        if (skipAll != null) TextButton(skipAll) { Text(skip) }
     }
 }
 
@@ -131,11 +167,11 @@ fun Frame(title: String, leave: () -> Unit, warning: String = "Exercises you fin
 }
 
 @Composable
-fun FeelButtons(pick: (Feel) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+fun FeelButtons(pick: (Feel) -> Unit) = Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     val about = mapOf(Feel.EASY to "I could have done much more", Feel.GOOD to "Two or three more would have worked", Feel.HARD to "That was all I had", Feel.HURT to "Pain, not just tired muscles")
     Feel.entries.forEach { f ->
         FilledTonalButton({ pick(f) }, Modifier.fillMaxWidth().heightIn(min = 68.dp)) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) { Text(f.label, style = type.titleMedium); Text(about.getValue(f), style = type.bodyMedium) }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) { Text(f.label, style = type.titleMedium); Text(about.getValue(f), style = type.bodyMedium, textAlign = TextAlign.Center) }
         }
     }
 }
@@ -184,7 +220,7 @@ fun StrengthScreen(store: Store, page: Page.Strength, close: () -> Unit) {
         fun leave() { notThis = false; skipped++; nextExercise() }
         fun swap() { notThis = false; done = emptyList(); plan = plan.toMutableList().also { it[at] = other!! } }
         AlertDialog({ notThis = false }, title = { Text("Not ${s.name}?") }, text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (other != null) FilledTonalButton({ swap() }, Modifier.fillMaxWidth()) { Text("${other.step.name} today") }
                 FilledTonalButton({ leave() }, Modifier.fillMaxWidth()) { Text("Leave it out today") }
                 FilledTonalButton({ store.save(store.data.copy(paused = store.data.paused + s.id)); if (other != null) swap() else leave() }, Modifier.fillMaxWidth()) { Text("Pause it until I say so") }
@@ -214,9 +250,9 @@ fun StrengthScreen(store: Store, page: Page.Strength, close: () -> Unit) {
                     if (done.isEmpty() && said.isNotEmpty()) Tile { Text(said.last(), style = type.titleMedium) }
                     Text("Rest", style = type.headlineMedium, fontWeight = FontWeight.Bold)
                     Text("${ceil(left).toInt()}", fontSize = 72.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                    Text("Next: ${s.name}, ${s.amount(p.target)}", style = type.titleMedium, textAlign = TextAlign.Center)
-                    Picture(s.id, Modifier.fillMaxWidth().weight(1f))
-                    BigButton("I'm ready") { part = Part.WORK }
+                    Stage(s.id, words = { Text("Next: ${s.name}, ${s.amount(p.target)}", style = type.titleMedium, textAlign = TextAlign.Center) }) {
+                        BigButton("I'm ready") { part = Part.WORK }
+                    }
                 }
             }
         }
@@ -233,22 +269,24 @@ private fun Work(s: Step, target: Int, set: Int, sets: Int, careful: Boolean, so
     }
     LaunchedEffect(Unit) { sound.say("${s.name}. ${s.amount(target)}") }
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
-        Picture(s.id, Modifier.fillMaxWidth().weight(1f))
-        Text(s.name, style = type.headlineMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        Text(s.amount(target), style = type.headlineSmall, color = MaterialTheme.colorScheme.primary)
-        Text("Round $set of $sets", color = muted)
-        Text(s.how, style = type.bodyLarge, textAlign = TextAlign.Center)
-        if (careful) Text("Keep your back long, and a wall or counter within reach.", style = type.titleMedium, color = MaterialTheme.colorScheme.tertiary, textAlign = TextAlign.Center)
-        if (s.seconds) BigButton("Start") { running = true }
-        else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                FilledTonalIconButton({ n-- }, Modifier.size(56.dp), n > 0) { Icon(Icons.Rounded.Remove, "One less") }
-                Text("$n", Modifier.width(110.dp), fontSize = 48.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                FilledTonalIconButton({ n++ }, Modifier.size(56.dp)) { Icon(Icons.Rounded.Add, "One more") }
+        Stage(s.id, words = {
+            Text(s.name, style = type.headlineMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Text(s.amount(target), style = type.headlineSmall, color = MaterialTheme.colorScheme.primary)
+            Text("Round $set of $sets", color = muted)
+            Text(s.how, style = type.bodyLarge, textAlign = TextAlign.Center)
+            if (careful) Text("Keep your back long, and a wall or counter within reach.", style = type.titleMedium, color = MaterialTheme.colorScheme.tertiary, textAlign = TextAlign.Center)
+        }) {
+            if (s.seconds) BigButton("Start") { running = true }
+            else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    FilledTonalIconButton({ n-- }, Modifier.size(56.dp), n > 0) { Icon(Icons.Rounded.Remove, "One less") }
+                    Text("$n", Modifier.width(110.dp), fontSize = 48.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    FilledTonalIconButton({ n++ }, Modifier.size(56.dp)) { Icon(Icons.Rounded.Add, "One more") }
+                }
+                BigButton(if (s.sides) "I did $n each side" else "I did $n") { done(n) }
             }
-            BigButton(if (s.sides) "I did $n each side" else "I did $n") { done(n) }
+            TextButton(skip) { Text("Not this one") }
         }
-        TextButton(skip) { Text("Not this one") }
     }
 }
 

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
 package com.slamj.stadig
 
 import androidx.activity.compose.BackHandler
@@ -47,12 +49,15 @@ fun Tile(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: 
 fun BigButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) =
     Button(onClick, modifier.fillMaxWidth().heightIn(min = 60.dp), enabled) { Text(text, style = type.titleMedium, textAlign = TextAlign.Center) }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SubPage(title: String, back: () -> Unit, content: @Composable (PaddingValues) -> Unit) {
     BackHandler(onBack = back)
     Scaffold(topBar = {
-        TopAppBar({ Text(title) }, navigationIcon = { IconButton(back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } })
+        // Not a TopAppBar: that cuts off a long title in large letters.
+        Row(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+            Text(title, Modifier.weight(1f).padding(start = 4.dp, end = 12.dp), style = type.titleLarge)
+        }
     }, content = content)
 }
 
@@ -259,7 +264,7 @@ fun DetailScreen(store: Store, l: Ladder, back: () -> Unit) {
                                 Column { Text(pose.name, style = type.titleSmall); Text(pose.how, style = type.bodyMedium) }
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (i != now) OutlinedButton({ store.save(d.copy(places = d.places + (l.key to start(l, i)), paused = d.paused - s.id)) }) { Text("Train this one") }
                             if (s.id in d.paused) OutlinedButton({ store.save(d.copy(paused = d.paused - s.id)) }) { Text("Use it again") }
                             else if (l.id != "yoga") TextButton({ store.save(d.copy(paused = d.paused + s.id)) }) { Text("Pause this one") }
@@ -348,7 +353,7 @@ fun SettingsScreen(store: Store, back: () -> Unit) {
             Tile {
                 Text("Your progress", style = type.titleMedium)
                 Text("It is kept on this phone. Android's own backup includes it if you have that turned on. Save a copy to be sure, or to move to another phone.", color = muted)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton({ save.launch("stadig-${LocalDate.now()}.json") }) { Text("Save a copy") }
                     OutlinedButton({ load.launch(arrayOf("*/*")) }) { Text("Restore") }
                 }
