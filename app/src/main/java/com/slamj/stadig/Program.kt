@@ -13,7 +13,10 @@ class Step(
     fun amount(n: Int) = (if (seconds) "$n seconds" else "$n times") + if (sides) " each side" else if (poses.isNotEmpty()) " for each pose" else ""
 }
 
-class Ladder(val id: String, val name: String, val why: String, val steps: List<Step>, val band: Boolean = false) {
+class Ladder(val id: String, val name: String, val why: String, val steps: List<Step>, val band: Boolean = false, private val careful: Boolean = false) {
+    /** Where the progress is kept. The careful version has its own, so switching never touches the other. */
+    val key get() = id + if (careful) "/careful" else ""
+    fun careful(steps: List<Step>) = Ladder(id, name, why, steps, band, true)
     fun index(step: String) = steps.indexOfFirst { it.id == step }.coerceAtLeast(0)
 }
 
@@ -132,6 +135,33 @@ val YOGA = Ladder("yoga", "Yoga", "For joints that move freely and a calm head."
 
 val LADDERS = STRENGTH + YOGA
 
+/**
+ * Left out with osteoporosis: a rounded or strongly twisted back, bending forward under load, long levers on the spine, and the
+ * exercises where a fall is most likely. Chosen as if there may be an old fracture in the spine, because many people do not know of theirs.
+ */
+val NOT_CAREFUL = setOf(
+    "raised-split-squat", "one-leg-sit", "feet-raised-push-up", "one-leg-hinge", "chair-bridge", "superman", "reverse-plank",
+    "band-seated-row", "band-bent-row", "band-one-arm-row", "side-plank", "one-leg-reach", "one-leg-closed", "one-hand-get-up", "no-hands-get-up",
+    "cat-cow", "child", "fold", "half-lift", "seated-fold", "knees-to-chest", "boat", "lying-twist", "garland", "down-dog", "pigeon",
+    "triangle", "side-angle", "warrior-3", "crescent", "hip-circle",
+)
+
+val CAREFUL_STRENGTH = STRENGTH.map { l -> l.careful(l.steps.filter { it.id !in NOT_CAREFUL }) }
+
+private val ankles = Pose("ankle-rock", "Ankle rocks", "Fingertips on the wall. Rise onto your toes, then rock back and lift your toes.")
+private val chest = Pose("chest-stretch", "Chest stretch", "Hands together behind your back. Stand tall and pull your shoulders back.")
+private val calf = Pose("calf-stretch", "Calf stretch", "Hands on the wall, one leg back. Keep the back heel down and the knee straight.", sides = true)
+
+/** The same six levels with a long back all the time: standing, balance, opening the chest and strengthening the back. */
+val CAREFUL_YOGA = YOGA.careful(listOf(
+    level("yoga-1", "Tall and open", "Standing tall, then gentle back work on the floor.", reach, ankles, chest, puppy, sphinx, bridgePose, sphinx, bridgePose, rest),
+    level("yoga-2", "First balance", "Tree by the wall and the first lunge.", reach, ankles, tree, chest, calf, lowLunge, puppy, sphinx, bridgePose, rest),
+    level("yoga-3", "Strong legs", "Chair pose and warrior two.", reach, tree, chairPose, chest, warrior2, calf, lowLunge, puppy, cobra, bridgePose, rest),
+    level("yoga-4", "Warriors", "Both warriors with a long back.", reach, chairPose, tree, warrior1, warrior2, chest, calf, lowLunge, puppy, sphinx, cobra, bridgePose, rest),
+    level("yoga-5", "Longer standing", "More time on your feet.", reach, ankles, chairPose, tree, warrior1, warrior2, chairPose, chest, calf, lowLunge, puppy, cobra, bridgePose, wallLegs),
+    level("yoga-6", "Strong and steady", "Everything together.", reach, ankles, chairPose, tree, warrior1, warrior2, chairPose, tree, chest, calf, lowLunge, puppy, cobra, bridgePose, cobra, bridgePose, wallLegs),
+))
+
 val WARM_UP = listOf(
     Pose("march", "March on the spot", "Lift your knees and swing your arms."),
     Pose("arm-sweep", "Arm sweeps", "Big slow arcs from your thighs to above your head."),
@@ -150,12 +180,11 @@ val COOL_DOWN = listOf(
     Pose("seated-fold", "Back of the legs", "Legs long, or knees a little bent. Lean forward from the hips."),
 )
 
-/** Things you can switch off for a while. The app then takes an easier exercise without them, or leaves it out. */
+/** Things you can switch off for a while. For osteoporosis there is more: [NOT_CAREFUL]. The app then takes an easier exercise without them, or leaves it out. */
 enum class Avoid(val label: String, vararg val ids: String) {
     KNEELING("Kneeling", "knee-push-up", "knee-plank", "knee-side-plank", "bird-dog", "chair-get-up", "kneel-to-stand", "down-and-up", "child", "cat-cow", "puppy", "low-lunge", "pigeon", "wrist-rock"),
     HANDS("Weight on my hands", "counter-push-up", "knee-push-up", "push-up", "slow-push-up", "feet-raised-push-up", "reverse-plank", "bird-dog", "chair-get-up", "down-and-up", "one-hand-get-up", "cat-cow", "down-dog", "cobra", "wrist-rock"),
     KNEES("Deep knee bends", "squat", "split-squat", "reverse-lunge", "raised-split-squat", "one-leg-sit", "one-leg-reach", "chair-get-up", "kneel-to-stand", "down-and-up", "one-hand-get-up", "no-hands-get-up", "child", "chair-pose", "garland", "low-lunge", "pigeon", "warrior-1", "warrior-2", "side-angle", "crescent"),
-    /** For weak bones: the UK consensus on osteoporosis says to avoid sustained, repeated or end-range bending of the spine. */
     BENDING("Rounding my back", "cat-cow", "child", "fold", "seated-fold", "knees-to-chest", "boat"),
 }
 
@@ -173,7 +202,7 @@ val TESTS = listOf(
     Test("getup", "no-hands-get-up", "Down to the floor and up", "Sit down on the floor and stand up again. Count every hand, forearm or knee that you lean on, on the way down and up. Have a chair near.",
         "Strength, balance and suppleness together. Fewer is better.", "", Test.Kind.CHOICE, lessIsBetter = true,
         options = listOf("No support", "1 support", "2 supports", "3 supports", "4 supports", "5 or more")),
-    Test("reach", "fold", "Reach for your toes", "Stand with straight legs and fold forward slowly. How far do your fingertips come? Leave this one out if you have osteoporosis.",
+    Test("reach", "fold", "Reach for your toes", "Stand with straight legs and fold forward slowly. How far do your fingertips come?",
         "Suppleness of your back and legs.", "", Test.Kind.CHOICE,
         options = listOf("Knees", "Shins", "Ankles", "Toes", "Floor")),
 )

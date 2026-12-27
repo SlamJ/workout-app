@@ -21,6 +21,8 @@ data class Data(
     /** Minutes after midnight, or -1 for no reminder. */
     val reminder: Int = -1,
     val band: Boolean = false, val avoid: Set<Avoid> = emptySet(), val paused: Set<String> = emptySet(),
+    /** Osteoporosis: a careful choice of exercises, with progress of its own. */
+    val careful: Boolean = false,
 ) {
     /** Sessions a week: one on each of the [days] you picked, 1 for Monday to 7 for Sunday. */
     val goal get() = days.size
@@ -55,18 +57,29 @@ fun behind(d: Data, today: Long): Boolean {
 }
 
 fun start(l: Ladder, step: Int = 0) = Place(l.steps[step].id, l.steps[step].lo)
-fun Data.place(l: Ladder) = places[l.id] ?: start(l)
+fun Data.place(l: Ladder): Place {
+    places[l.key]?.let { return it }
+    // The careful version begins where you were, or at the nearest easier exercise it has.
+    val p = places[l.id] ?: return start(l)
+    if (l.steps.any { it.id == p.step }) return p
+    val all = LADDERS.first { it.id == l.id }
+    return start(l, l.steps.indexOfLast { all.index(it.id) < all.index(p.step) }.coerceAtLeast(0))
+}
 
 /** With a band, pulling takes the place of the upper back exercises without one. */
-fun Data.strength() = STRENGTH.filter { if (band) it.id != "back" else !it.band }
+fun Data.strength() = (if (careful) CAREFUL_STRENGTH else STRENGTH).filter { if (band) it.id != "back" else !it.band }
 
-fun Data.allowed(id: String) = id !in paused && avoid.none { id in it.ids }
+fun Data.yoga() = if (careful) CAREFUL_YOGA else YOGA
+/** The careful version has no tests that bend you down or get you to the floor without support. */
+fun Data.tests() = if (careful) TESTS.filter { it.id == "chair" || it.id == "leg" } else TESTS
+
+fun Data.allowed(id: String) = !(careful && id in NOT_CAREFUL) && id !in paused && avoid.none { id in it.ids }
 
 /** What you do on a ladder today. [swap] is an easier exercise that stands in and has its own progress, so yours waits for you. */
 data class Planned(val ladder: Ladder, val place: Place, val swap: Boolean = false) { val step get() = ladder.steps[ladder.index(place.step)] }
 
 private const val SWAP = "/swap"
-fun Planned.key() = ladder.id + if (swap) SWAP else ""
+fun Planned.key() = ladder.key + if (swap) SWAP else ""
 
 /** Null when nothing on the ladder is allowed right now. */
 fun Data.planned(l: Ladder, today: Long): Planned? {
@@ -77,7 +90,7 @@ fun Data.planned(l: Ladder, today: Long): Planned? {
 /** The nearest easier exercise that is allowed. */
 fun Data.easier(l: Ladder, than: String, today: Long): Planned? {
     val i = (l.index(than) - 1 downTo 0).firstOrNull { allowed(l.steps[it].id) } ?: return null
-    val old = places[l.id + SWAP]?.let { afterBreak(l, it, today) }
+    val old = places[l.key + SWAP]?.let { afterBreak(l, it, today) }
     if (old != null && l.index(old.step) <= i && allowed(old.step)) return Planned(l, old, true)
     return l.steps[i].let { Planned(l, Place(it.id, round(it, (it.lo + it.hi) / 2)), true) }
 }
@@ -215,7 +228,7 @@ const val REST = 60
 
 fun Data.toJson(): String = JSONObject().apply {
     put("app", "stadig"); put("started", started); put("sets", sets); put("goal", goal); put("days", JSONArray(days.sorted())); put("voice", voice)
-    put("walkGoal", walkGoal); put("reminder", reminder); put("band", band); put("avoid", JSONArray(avoid.map { it.name })); put("paused", JSONArray(paused.toList()))
+    put("walkGoal", walkGoal); put("reminder", reminder); put("band", band); put("careful", careful); put("avoid", JSONArray(avoid.map { it.name })); put("paused", JSONArray(paused.toList()))
     put("walks", JSONArray(walks.map { JSONObject().put("day", it.day).put("minutes", it.minutes).put("steps", it.steps) }))
     put("places", JSONObject().also { o -> places.forEach { (k, p) -> o.put(k, JSONObject().put("step", p.step).put("target", p.target).put("tops", p.tops).put("misses", p.misses).put("day", p.day)) } })
     put("log", JSONArray(log.map { s ->
@@ -239,7 +252,7 @@ fun readData(text: String): Data {
     val places = o.getJSONObject("places")
     return Data(
         o.getBoolean("started"), o.getInt("sets").coerceIn(1, 4), o.optJSONArray("days").numbers().filter { it in 1..7 }.toSet().ifEmpty { daysFor(o.getInt("goal")) }, o.getBoolean("voice"),
-        LADDERS.flatMap { l -> listOf(l.id to l, l.id + SWAP to l) }.filter { places.has(it.first) }.associate { (key, l) ->
+        (LADDERS + CAREFUL_STRENGTH + CAREFUL_YOGA).flatMap { l -> listOf(l.key to l, l.key + SWAP to l) }.filter { places.has(it.first) }.associate { (key, l) ->
             val p = places.getJSONObject(key); val step = p.getString("step")
             key to if (l.steps.none { it.id == step }) start(l) else Place(step, p.getInt("target").coerceAtLeast(1), p.getInt("tops"), p.getInt("misses"), p.getLong("day"))
         },
@@ -252,6 +265,6 @@ fun readData(text: String): Data {
         o.getJSONArray("checks").objects().map { Check(it.getLong("day"), it.getString("test"), it.getInt("value")) },
         o.optJSONArray("walks")?.objects().orEmpty().map { Walk(it.getLong("day"), it.getInt("minutes"), it.getInt("steps")) },
         o.optInt("walkGoal", 150), o.optInt("reminder", -1).coerceIn(-1, 1439), o.optBoolean("band"),
-        o.optJSONArray("avoid").words().mapNotNull { w -> Avoid.entries.find { it.name == w } }.toSet(), o.optJSONArray("paused").words().toSet(),
+        o.optJSONArray("avoid").words().mapNotNull { w -> Avoid.entries.find { it.name == w } }.toSet(), o.optJSONArray("paused").words().toSet(), o.optBoolean("careful"),
     )
 }

@@ -21,9 +21,13 @@ fun MoreSettings(store: Store) {
         Text("150 brisk minutes is what health agencies advise. Less is still far better than nothing.", color = muted)
     }
     Tile {
+        Toggle("I have osteoporosis", "Only exercises that keep your back long, and none where you easily fall. Has its own progress. Yours waits when you switch.", d.careful) { store.save(d.copy(careful = it)) }
+        if (d.careful) CARE.forEach { Text("• $it") }
+    }
+    Tile {
         Text("Leave out for now", style = type.titleMedium)
-        Text("For a sore knee or wrist, or weak bones (osteoporosis: rounding my back). You get an easier exercise instead, or a pose less, and your progress waits.", color = muted)
-        Avoid.entries.forEach { a ->
+        Text("For a sore knee, wrist or back. You get an easier exercise instead, or a pose less, and your progress waits.", color = muted)
+        Avoid.entries.filter { !d.careful || it != Avoid.BENDING }.forEach { a ->
             Row(verticalAlignment = Alignment.CenterVertically) { Text(a.label, Modifier.weight(1f)); Switch(a in d.avoid, { store.save(d.copy(avoid = if (it) d.avoid + a else d.avoid - a)) }) }
         }
     }

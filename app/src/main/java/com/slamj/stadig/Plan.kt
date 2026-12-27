@@ -90,10 +90,10 @@ private fun allowed(c: Context) = c.getSystemService(NotificationManager::class.
 
 /** The last page of the first start: which days, and whether to remind. */
 @Composable
-fun FirstPlan(store: Store, places: Map<String, Place>) {
+fun FirstPlan(store: Store, places: Map<String, Place>, careful: Boolean) {
     val context = LocalContext.current
     var days by remember { mutableStateOf(daysFor(3)) }; var on by remember { mutableStateOf(true) }; var at by remember { mutableIntStateOf(EVENING) }
-    fun begin(remind: Boolean) { store.save(store.data.copy(started = true, places = places, days = days, reminder = if (remind) at else -1)); Reminder.set(context, store.data) }
+    fun begin(remind: Boolean) { store.save(store.data.copy(started = true, places = places, careful = careful, days = days, reminder = if (remind) at else -1)); Reminder.set(context, store.data) }
     val ask = rememberLauncherForActivityResult(RequestPermission()) { begin(it) }
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp), Arrangement.spacedBy(14.dp)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(14.dp)) {

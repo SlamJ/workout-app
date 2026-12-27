@@ -205,12 +205,17 @@ class Figure(val frames: List<Frame>) {
     fun at(ms: Long): Frame {
         if (frames.size == 1) return frames[0]
         val order = if (pingpong) frames.indices + (frames.size - 2 downTo 1) else frames.indices.toList()
-        fun stay(i: Int) = if (end && i == frames.lastIndex) 5000 else 700
+        fun flows(i: Int) = frames[i].n("flow", 0f)
+        fun stay(i: Int) = if (flows(i) > 0) 0 else if (end && i == frames.lastIndex) 5000 else 700
         var t = ms % order.sumOf { stay(it) + 900 }
         for ((n, i) in order.withIndex()) {
             if (t < stay(i)) return frames[i]
             t -= stay(i)
-            if (t < 900) return (t / 900f).let { x -> mix(frames[i], frames[order[(n + 1) % order.size]], x * x * (3 - 2 * x)) }
+            if (t < 900) {
+                // Starts and ends softly, except where the movement flows on.
+                val to = order[(n + 1) % order.size]; val x = t / 900f
+                return mix(frames[i], frames[to], x * x * (3 - 2 * x) + flows(i) * x * (1 - x) * (1 - x) - flows(to) * x * x * (1 - x))
+            }
             t -= 900
         }
         return frames[0]

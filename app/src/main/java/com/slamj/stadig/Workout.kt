@@ -196,7 +196,7 @@ fun StrengthScreen(store: Store, page: Page.Strength, close: () -> Unit) {
         when (part) {
             Part.WARM_UP -> Player(remember { warm.map { Timed(it.id, it.name, it.how, WARM) } }, sound, skip = "Skip the warm-up", skipAll = { part = Part.WORK }) { part = Part.WORK }
             Part.COOL_DOWN -> Player(remember { cool.flatMap { sides(it.id, it.name, it.how, STRETCH, it.sides) } }, sound, skip = "Skip the stretches", skipAll = { part = Part.END }) { part = Part.END }
-            Part.WORK -> key(s.id, done.size) { Work(s, p.target, done.size + 1, sets, sound, { notThis = true }) { set(it) } }
+            Part.WORK -> key(s.id, done.size) { Work(s, p.target, done.size + 1, sets, store.data.careful, sound, { notThis = true }) { set(it) } }
             Part.FEEL -> {
                 Spacer(Modifier.height(8.dp))
                 Text("How did ${s.name} feel?", style = type.headlineMedium, fontWeight = FontWeight.Bold)
@@ -224,7 +224,7 @@ fun StrengthScreen(store: Store, page: Page.Strength, close: () -> Unit) {
 }
 
 @Composable
-private fun Work(s: Step, target: Int, set: Int, sets: Int, sound: Sound, skip: () -> Unit, done: (Int) -> Unit) {
+private fun Work(s: Step, target: Int, set: Int, sets: Int, careful: Boolean, sound: Sound, skip: () -> Unit, done: (Int) -> Unit) {
     var running by remember { mutableStateOf(false) }
     var n by remember { mutableIntStateOf(target) }
     if (running) {
@@ -238,6 +238,7 @@ private fun Work(s: Step, target: Int, set: Int, sets: Int, sound: Sound, skip: 
         Text(s.amount(target), style = type.headlineSmall, color = MaterialTheme.colorScheme.primary)
         Text("Round $set of $sets", color = muted)
         Text(s.how, style = type.bodyLarge, textAlign = TextAlign.Center)
+        if (careful) Text("Keep your back long, and a wall or counter within reach.", style = type.titleMedium, color = MaterialTheme.colorScheme.tertiary, textAlign = TextAlign.Center)
         if (s.seconds) BigButton("Start") { running = true }
         else {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -254,8 +255,9 @@ private fun Work(s: Step, target: Int, set: Int, sets: Int, sound: Sound, skip: 
 @Composable
 fun YogaScreen(store: Store, short: Boolean, close: () -> Unit) {
     val sound = rememberSound(store.data.voice)
-    val p = remember { afterBreak(YOGA, store.data.place(YOGA), today()) }
-    val s = YOGA.steps[YOGA.index(p.step)]
+    val yoga = remember { store.data.yoga() }
+    val p = remember { afterBreak(yoga, store.data.place(yoga), today()) }
+    val s = yoga.steps[yoga.index(p.step)]
     val session = remember { System.currentTimeMillis() }
     val poses = remember { yogaPoses(store.data, s, p.target, short) }
     var over by remember { mutableStateOf(false) }
@@ -270,7 +272,7 @@ fun YogaScreen(store: Store, short: Boolean, close: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             Text("How was the session?", style = type.headlineMedium, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
-            FeelButtons { said = store.record(session, true, Planned(YOGA, p), listOf(p.target), it, finished = true, keep = short && it != Feel.HURT) }
+            FeelButtons { said = store.record(session, true, Planned(yoga, p), listOf(p.target), it, finished = true, keep = short && it != Feel.HURT) }
         } else Player(remember { poses.flatMap { sides(it.id, it.name, it.how, p.target * it.times, it.sides) } }, sound) { over = true }
     }
 }

@@ -59,11 +59,15 @@ fun SubPage(title: String, back: () -> Unit, content: @Composable (PaddingValues
 /** First start: safety, then one easy question per ladder to find where to begin. */
 @Composable
 fun Welcome(store: Store) {
-    val ask = remember { STRENGTH.filter { it.id !in listOf("back", "calves") && !it.band } }
+    val ask = remember { STRENGTH.map { it.id }.filter { it !in listOf("back", "calves", "pull") } }
     var at by remember { mutableIntStateOf(-1) }
     var places by remember { mutableStateOf(emptyMap<String, Place>()) }
-    BackHandler(at >= 0) { at-- }
-    if (at == ask.size) { FirstPlan(store, places); return }
+    // Null until the question about osteoporosis is answered. [read] is the advice after a yes.
+    var careful by remember { mutableStateOf<Boolean?>(null) }; var read by remember { mutableStateOf(false) }
+    BackHandler(at >= 0) { if (at > 0) at-- else if (careful == null) at-- else { careful = null; read = false } }
+    if (at == 0 && careful == null) { AskCareful { careful = it }; return }
+    if (at == 0 && careful == true && !read) { CarefulAdvice { read = true }; return }
+    if (at == ask.size) { FirstPlan(store, places, careful == true); return }
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp), Arrangement.spacedBy(14.dp)) {
         if (at < 0) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(14.dp)) {
@@ -71,13 +75,13 @@ fun Welcome(store: Store) {
                 Picture("tree", Modifier.fillMaxWidth().height(240.dp))
                 Text("Strength, balance and yoga without equipment, so that you stay able for life.", style = type.titleLarge)
                 Text("The app picks each session and remembers what you did. You only say how it felt. When something gets easy, it becomes a little harder.", style = type.bodyLarge)
-                Text("Talk to a doctor first if you have a heart condition, chest pain, dizzy spells, recent surgery, or if you fall often. With osteoporosis, turn on “Rounding my back” under “Leave out for now” in the settings. Stop when something hurts sharply.", style = type.bodyLarge, color = muted)
+                Text("Talk to a doctor first if you have a heart condition, chest pain, dizzy spells, kidney disease, osteoporosis, recent surgery, or if you fall often. Stop when something hurts sharply.", style = type.bodyLarge, color = muted)
             }
             BigButton("Find my starting point") { at = 0 }
         } else {
-            val l = ask[at]
+            val l = (if (careful == true) CAREFUL_STRENGTH else STRENGTH).first { it.id == ask[at] }
             fun pick(i: Int) {
-                places = places + (l.id to start(l, i))
+                places = places + (l.key to start(l, i))
                 at++
             }
             LinearProgressIndicator({ (at + 1f) / (ask.size + 1) }, Modifier.fillMaxWidth())
@@ -110,7 +114,7 @@ fun TodayScreen(store: Store, modifier: Modifier, open: (Page) -> Unit, check: (
     val none = d.strength().filter { d.planned(it, today) == null }
     val half = d.log.lastOrNull()?.let { !it.finished && it.day == today && !it.yoga } == true && plan.isNotEmpty()
     val did = d.log.any { it.day == today && it.finished }
-    val y = afterBreak(YOGA, d.place(YOGA), today); val level = YOGA.steps[YOGA.index(y.step)]
+    val y = afterBreak(d.yoga(), d.place(d.yoga()), today); val level = d.yoga().let { it.steps[it.index(y.step)] }
     val poses = yogaPoses(d, level, y.target, false)
     val missed = !did && behind(d, today)
     // Before the very first session every day is a good day.
@@ -141,7 +145,7 @@ fun TodayScreen(store: Store, modifier: Modifier, open: (Page) -> Unit, check: (
         else if (missed) Text("You missed a day this week. Today is a good day to catch up.", style = type.bodyLarge)
         if (yoga) Tile {
             Text("Yoga", style = type.headlineSmall, fontWeight = FontWeight.Bold)
-            Text("Level ${YOGA.index(y.step) + 1}: ${level.name}, about ${yogaMinutes(poses, y.target)} minutes", style = type.bodyLarge)
+            Text("Level ${d.yoga().index(y.step) + 1}: ${level.name}, about ${yogaMinutes(poses, y.target)} minutes", style = type.bodyLarge)
             BigButton(if (did || rest) "Do it today anyway" else "Start") { open(Page.Yoga(false)) }
             if (yogaMinutes(poses, y.target) > SHORT) ShortButton { open(Page.Yoga(true)) }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -169,7 +173,7 @@ fun TodayScreen(store: Store, modifier: Modifier, open: (Page) -> Unit, check: (
         val lastCheck = d.checks.maxOfOrNull { it.day }
         if (d.log.isNotEmpty() && (lastCheck == null || today - lastCheck >= 30)) Tile(onClick = check) {
             Text(if (lastCheck == null) "Set your baseline" else "Time for your monthly check", style = type.titleMedium)
-            Text("Four small tests, five minutes. They show whether the training works.", color = muted)
+            Text("${if (d.careful) "Two" else "Four"} small tests, five minutes. They show whether the training works.", color = muted)
         }
     }
 }
@@ -208,11 +212,11 @@ fun ProgressScreen(store: Store, modifier: Modifier, open: (Ladder) -> Unit) {
             Text(if (d.log.isEmpty()) "Each bar is a ladder from easy to hard." else "${d.log.size} sessions since ${date(d.log.first().day)}", style = type.bodyLarge, color = muted)
         }
         item { WalkHistory(d) }
-        items(d.strength() + YOGA) { l ->
+        items(d.strength() + d.yoga()) { l ->
             val p = d.place(l); val i = l.index(p.step); val s = l.steps[i]; val up = l.steps.getOrNull(i + 1)
             Tile(onClick = { open(l) }) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Picture(if (l === YOGA) s.poses[s.poses.size / 2].id else s.id, Modifier.size(96.dp, 80.dp), moving = false)
+                    Picture(if (l.id == "yoga") s.poses[s.poses.size / 2].id else s.id, Modifier.size(96.dp, 80.dp), moving = false)
                     Column(Modifier.weight(1f)) {
                         Text(l.name, style = type.labelLarge, color = muted)
                         Text(s.name, style = type.titleMedium)
@@ -256,9 +260,9 @@ fun DetailScreen(store: Store, l: Ladder, back: () -> Unit) {
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (i != now) OutlinedButton({ store.save(d.copy(places = d.places + (l.id to start(l, i)), paused = d.paused - s.id)) }) { Text("Train this one") }
+                            if (i != now) OutlinedButton({ store.save(d.copy(places = d.places + (l.key to start(l, i)), paused = d.paused - s.id)) }) { Text("Train this one") }
                             if (s.id in d.paused) OutlinedButton({ store.save(d.copy(paused = d.paused - s.id)) }) { Text("Use it again") }
-                            else if (l !== YOGA) TextButton({ store.save(d.copy(paused = d.paused + s.id)) }) { Text("Pause this one") }
+                            else if (l.id != "yoga") TextButton({ store.save(d.copy(paused = d.paused + s.id)) }) { Text("Pause this one") }
                         }
                     }
                 }
@@ -266,7 +270,8 @@ fun DetailScreen(store: Store, l: Ladder, back: () -> Unit) {
             val past = d.log.flatMap { s -> s.entries.filter { it.ladder == l.id }.map { s.day to it } }.takeLast(30).reversed()
             if (past.isNotEmpty()) item { Text("What you did", style = type.titleLarge) }
             items(past) { (day, e) ->
-                val s = l.steps[l.index(e.step)]
+                // Also what the careful version leaves out.
+                val s = (LADDERS.first { it.id == l.id }).let { it.steps[it.index(e.step)] }
                 Row(Modifier.fillMaxWidth()) {
                     Column(Modifier.weight(1f)) { Text(s.name); Text(date(day), color = muted, style = type.bodyMedium) }
                     Column(horizontalAlignment = Alignment.End) { Text(e.done.joinToString(", ") + if (s.seconds) " s" else " times"); Text(e.feel.label, color = muted, style = type.bodyMedium) }
@@ -282,9 +287,9 @@ fun CheckScreen(store: Store, modifier: Modifier, open: (Test) -> Unit) {
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Text("Monthly check", style = type.headlineLarge, fontWeight = FontWeight.Bold)
-            Text("Is it working? Four small tests of what keeps people independent. Do them warm and rested, once a month.", style = type.bodyLarge, color = muted)
+            Text("Is it working? ${if (d.careful) "Two" else "Four"} small tests of what keeps people independent. Do them warm and rested, once a month.", style = type.bodyLarge, color = muted)
         }
-        items(TESTS) { t ->
+        items(d.tests()) { t ->
             val past = d.checks.filter { it.test == t.id }
             Tile(onClick = { open(t) }) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

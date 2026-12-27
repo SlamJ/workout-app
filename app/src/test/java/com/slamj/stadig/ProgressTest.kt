@@ -124,6 +124,34 @@ class ProgressTest {
         assertEquals("chair-squat", Data(paused = setOf("squat")).after(Planned(legs, Place("chair-squat", 15, 1)), listOf(15), Feel.EASY, 101).first.step)
     }
 
+    @Test fun carefulLeavesOutWhatBendsOrTwists() {
+        val all = STRENGTH.flatMap { l -> l.steps.map { it.id } } + YOGA.steps.flatMap { s -> s.poses.map { it.id } } + (WARM_UP + COOL_DOWN).map { it.id }
+        assertEquals("names real exercises", emptyList<String>(), NOT_CAREFUL.filter { it !in all })
+        assertTrue(NOT_CAREFUL.containsAll(Avoid.BENDING.ids.toList()))
+        for (band in listOf(false, true)) {
+            val d = Data(careful = true, band = band)
+            val used = d.strength().flatMap { l -> l.steps.map { it.id } } + d.yoga().steps.flatMap { s -> s.poses.map { it.id } } + (warmUp(d, false) + coolDown(d, false)).map { it.id }
+            assertEquals(emptyList<String>(), used.filter { it in NOT_CAREFUL })
+            assertTrue(d.strength().all { it.steps.size >= 2 })
+        }
+        val d = Data(careful = true); assertEquals(YOGA.steps.map { it.id }, d.yoga().steps.map { it.id }); assertEquals(2, d.tests().size)
+        d.yoga().steps.forEach { l -> for (h in 20..45 step 5) { val p = yogaPoses(d, l, h, true); assertTrue(p.size >= 3); assertTrue("${l.id} $h", yogaMinutes(p, h) <= SHORT) } }
+        // It climbs to its own top and never beyond.
+        d.strength().forEach { l ->
+            var p = start(l); repeat(400) { p = next(l, p, listOf(p.target, p.target), Feel.EASY, 1L + it).first }
+            assertEquals(l.steps.last().id, p.step); assertTrue(p.step !in NOT_CAREFUL)
+        }
+    }
+
+    @Test fun carefulKeepsItsOwnProgress() {
+        val mine = Place("one-leg-sit", 5, day = 100); val d = Data(places = mapOf("legs" to mine, "push" to Place("push-up", 9, day = 100)), careful = true)
+        val l = d.strength().first { it.id == "legs" }; val p = d.planned(l, 101)!!
+        assertEquals(Place("reverse-lunge", 6), p.place); assertFalse(p.swap); assertEquals("legs/careful", p.key())
+        assertEquals(9, d.place(d.strength().first { it.id == "push" }).target)
+        val saved = readData(d.copy(places = d.places + (p.key() to Place("squat", 12, day = 101))).toJson())
+        assertEquals("squat", saved.place(l).step); assertEquals(mine, saved.copy(careful = false).place(legs))
+    }
+
     @Test fun bandTakesThePlaceOfBack() {
         assertTrue(Data().strength().none { it.band })
         assertEquals(listOf("pull"), Data(band = true).strength().map { it.id }.filter { it == "back" || it == "pull" })
@@ -179,7 +207,7 @@ class ProgressTest {
     }
 
     @Test fun savesAndReads() {
-        val d = Data(true, 3, setOf(2, 6, 7), false, mapOf("legs" to Place("squat", 12, 1, 0, 99)), listOf(Session(7, 99, false, true, listOf(Entry("legs", "squat", 11, listOf(11, 12), Feel.EASY)))), listOf(Check(99, "leg", 31)), listOf(Walk(99, 30, 3000)), 90, 480, true, setOf(Avoid.KNEELING), setOf("squat"))
+        val d = Data(true, 3, setOf(2, 6, 7), false, mapOf("legs" to Place("squat", 12, 1, 0, 99)), listOf(Session(7, 99, false, true, listOf(Entry("legs", "squat", 11, listOf(11, 12), Feel.EASY)))), listOf(Check(99, "leg", 31)), listOf(Walk(99, 30, 3000)), 90, 480, true, setOf(Avoid.KNEELING), setOf("squat"), true)
         assertEquals(d, readData(d.toJson()))
         assertThrows(Exception::class.java) { readData("{}") }
     }
